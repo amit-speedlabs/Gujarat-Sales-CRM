@@ -61,3 +61,24 @@ describe("prospect visibility", () => {
     expect(assignableUserIds({ id: "ops", role: "SALES_OPS", states: [] }, ["ops"], all)).toEqual(all);
   });
 });
+
+import { activityScopeWhere } from "@/lib/scope";
+import { can } from "@/lib/roles";
+
+describe("activity scope", () => {
+  it("is unrestricted for organisation-wide roles", () => {
+    expect(activityScopeWhere({ id: "m", role: "MANAGEMENT", states: [] }, ["m"], "userId")).toEqual({});
+  });
+  it("covers the team's own activity and visible schools", () => {
+    const w = activityScopeWhere({ id: "asm1", role: "ASM", states: [] }, ["asm1", "ex1"], "ownerId");
+    expect(w.OR?.[0]).toEqual({ ownerId: { in: ["asm1", "ex1"] } });
+    expect(w.OR?.[1]).toHaveProperty("prospect");
+  });
+  it("only regional managers approve deals; management stays read-only", () => {
+    expect(can("STATE_HEAD", "opportunities.approve")).toBe(true);
+    expect(can("ASM", "opportunities.approve")).toBe(false);
+    expect(can("SALES_EXEC", "opportunities.approve")).toBe(false);
+    expect(can("MANAGEMENT", "opportunities.approve")).toBe(false);
+    expect(can("ASM", "meetings.review")).toBe(true);
+  });
+});

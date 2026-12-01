@@ -71,3 +71,16 @@ export function assignableUserIds(user: ScopeUser, teamIds: string[], allUserIds
   if (can(user.role, "prospects.viewAll")) return allUserIds;
   return teamIds;
 }
+
+/**
+ * Activity records (visits, meetings, follow-ups, opportunities) are visible when the
+ * person who owns them is in the viewer's team, or the school itself is visible.
+ */
+export function activityScopeWhere(
+  user: ScopeUser,
+  teamIds: string[],
+  ownerField: "userId" | "ownerId" | "assignedToId",
+): { OR?: object[] } {
+  if (can(user.role, "prospects.viewAll")) return {};
+  return { OR: [{ [ownerField]: { in: teamIds } }, { prospect: prospectScopeWhere(user, teamIds) }] };
+}

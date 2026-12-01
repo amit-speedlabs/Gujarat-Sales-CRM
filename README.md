@@ -39,20 +39,23 @@ Roles and permissions live in `src/lib/roles.ts`; data scope lives in `src/lib/s
 
 ## Modules
 
-| Module | Status |
+| Module | What it does |
 |---|---|
-| Dashboard | KPIs, pipeline by stage, upcoming follow-ups, recent changes (scoped by role) |
+| Dashboard | Three views by role. **Field** (executives, BDMs): today's visits, tasks, meetings this week, own pipeline. **Team** (ASM, RSM, State Head): team activity table, approvals and meetings awaiting review, 14-day visit trend. **Organisation** (Management, Sales Ops, Admin): all of that plus state-wise and channel-wise conversion. Date range filter. |
 | My Prospects / All Schools | Search and filter by stage, priority, programme, state, salesperson |
-| Add / edit prospect | Full PRD form, auto CRM ID (`GSC-000001`), cascading State → District → City, multi-select programmes and grades, extra contacts |
-| Duplicate detection | Live warning while typing; matches name similarity, city, PIN, phone, email, affiliation no. across all teams; explicit override is audited |
-| Merge duplicates | Sales Ops / Admins compare side by side; history, visits, follow-ups, contacts and programmes move to the kept record; the merged record stays as a read-only pointer |
-| Sales stages | 13 configurable stages; every change records previous status, new status, user, time and mandatory remarks |
-| Follow-ups & Tasks | Schedule from a school, open / overdue / completed views |
-| Sales Pipeline | Board view by stage with potential totals |
-| Team Management | Users, roles, reporting managers, covered states, activation |
-| Reports & Analytics | By salesperson, stage, state, city, lead source, channel, programme |
-| Import / Export | CSV export (scoped, audited); import pending spec |
-| Settings | Master data (stages, lead sources, channels, programmes) and audit log |
-| Daily Visits, Meetings, Opportunities | **Preliminary** until the rest of the PRD arrives |
+| Add / edit prospect | Full PRD form, auto CRM ID, cascading State → District → City, multi-select programmes and grades, extra contacts, documents and photos |
+| Duplicate detection & merge | Live warning while typing; audited merge that keeps history |
+| Sales stages | 13 configurable stages with full status history. Visits, meetings and opportunities move a school **forward** automatically (never backwards, never out of Lost / On Hold / Not Interested) |
+| Daily Visits | GPS check-in and check-out from the phone, visit type, person met, outcome, notes, next steps, photos (camera on mobile), automatic follow-up. Managers see per-person coverage and GPS-verified share for any date range |
+| Meetings | Schedule (in-person / online / phone), record outcome and minutes with attachments, reschedule or cancel, manager review of completed meetings |
+| Follow-ups & Tasks | Due today / overdue / upcoming / closed, priority, assign within team, reschedule with reason |
+| Opportunities | Programme-wise lines (students × price per student, or a lump sum), probability by stage, weighted pipeline, expected close date, academic year, lost reasons. Deals at or above the approval threshold (default ₹5 lakh, set in Settings) need State Head / RSM approval before Verbal Commitment or Won; changing the value re-opens approval |
+| Sales Pipeline | Board view of schools by stage |
+| Team Management | Users, roles, reporting managers, covered states, activation, 30-day visit counts |
+| Reports & Analytics | Team activity, schools & conversion funnel, opportunities & revenue (by stage, programme, owner, state, lost reasons), visits & meetings. Date range on every tab |
+| Import / Export | CSV exports for schools, opportunities, visits, meetings, follow-ups and team activity (scoped and audited). CSV import of schools with a template, header auto-mapping, preview, duplicate skipping and per-row errors |
+| Settings | Stages, lead sources, channels, programmes, approval threshold, audit log |
+
+Uploads are stored on local disk under `storage/uploads` (set `UPLOAD_DIR` to a persistent volume, or replace `src/server/storage.ts` with S3/GCS for production).
 
 Geography for the cascading dropdowns is in `src/lib/geo.ts` (all 33 Gujarat districts plus neighbouring states).

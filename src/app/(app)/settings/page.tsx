@@ -6,7 +6,8 @@ import { prisma } from "@/lib/db";
 import { can } from "@/lib/roles";
 import { STAGE_COLORS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
-import { addMasterItem, updateMasterItem } from "@/server/settings-actions";
+import { addMasterItem, saveApprovalThreshold, updateMasterItem } from "@/server/settings-actions";
+import { getApprovalThreshold } from "@/server/settings";
 
 type Item = { id: string; name: string; order: number; isActive: boolean; color?: string };
 
@@ -71,8 +72,20 @@ async function MasterData() {
     prisma.channel.findMany({ orderBy: { order: "asc" } }),
     prisma.programme.findMany({ orderBy: { order: "asc" } }),
   ]);
+  const threshold = await getApprovalThreshold();
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="xl:col-span-2">
+        <Section title="Opportunity approvals">
+          <form action={saveApprovalThreshold} className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="label" htmlFor="threshold">Deals at or above this value (₹) need State Head / RSM approval. Use 0 to turn approvals off.</label>
+              <input id="threshold" name="threshold" type="number" min={0} step={1000} defaultValue={threshold} className="input w-48" />
+            </div>
+            <button className="btn-primary">Save</button>
+          </form>
+        </Section>
+      </div>
       <MasterList kind="salesStage" title="Sales stages" items={stages}
         note="The lowest-ordered active stage is used for new prospects. Deactivated stages stay on existing records and in history." />
       <div className="space-y-6">

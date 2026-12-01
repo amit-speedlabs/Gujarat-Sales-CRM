@@ -33,6 +33,11 @@ model User {
   followUps         FollowUp[]      @relation("FollowUpAssignee")
   createdFollowUps  FollowUp[]      @relation("FollowUpCreator")
   auditLogs         AuditLog[]
+  meetings          Meeting[]       @relation("MeetingOwner")
+  reviewedMeetings  Meeting[]       @relation("MeetingReviewer")
+  opportunities     Opportunity[]   @relation("OpportunityOwner")
+  approvals         Opportunity[]   @relation("OpportunityApprover")
+  attachments       Attachment[]
 }
 
 model SalesStage {
@@ -72,6 +77,7 @@ model Programme {
   order     Int                  @default(0)
   isActive  Boolean              @default(true)
   prospects ProspectProgramme[]
+  oppLines  OpportunityLine[]
 }
 
 model Counter {
@@ -146,6 +152,9 @@ model Prospect {
   statusHistory StatusHistory[]
   visits        Visit[]
   followUps     FollowUp[]
+  meetings      Meeting[]
+  opportunities Opportunity[]
+  attachments   Attachment[]
 
   @@index([nameKey])
   @@index([city])
@@ -194,7 +203,6 @@ model StatusHistory {
   @@index([prospectId, createdAt])
 }
 
-// Preliminary: the full Daily Visits spec (PRD section 5) is still to come.
 model Visit {
   id         String   @id @default(cuid())
   prospectId String
@@ -202,12 +210,129 @@ model Visit {
   userId     String
   user       User     @relation(fields: [userId], references: [id])
   visitDate  DateTime
+  visitType  String   @default("Follow-up Visit") // see VISIT_TYPES
   purpose    String?
-  outcome    String?
-  notes      String?
-  createdAt  DateTime @default(now())
+  // GPS check-in / check-out captured from the device
+  checkInAt     DateTime?
+  checkInLat    Float?
+  checkInLng    Float?
+  checkInAcc    Float? // metres
+  checkOutAt    DateTime?
+  checkOutLat   Float?
+  checkOutLng   Float?
+  personMet     String?
+  personMetRole String?
+  outcome       String? // see VISIT_OUTCOMES
+  notes         String?
+  nextSteps     String?
+  followUpId    String? // follow-up auto-created from "next follow-up"
+  createdAt     DateTime @default(now())
+
+  attachments Attachment[]
 
   @@index([userId, visitDate])
+  @@index([prospectId])
+}
+
+model Meeting {
+  id            String    @id @default(cuid())
+  prospectId    String
+  prospect      Prospect  @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  ownerId       String
+  owner         User      @relation("MeetingOwner", fields: [ownerId], references: [id])
+  createdById   String
+  title         String
+  meetingType   String // see MEETING_TYPES
+  mode          String    @default("In-person") // In-person, Online, Phone
+  scheduledAt   DateTime
+  durationMins  Int?
+  location      String? // address or meeting link
+  attendees     String? // school-side attendees
+  agenda        String?
+  status        String    @default("Scheduled") // Scheduled, Completed, Cancelled
+  outcome       String? // see MEETING_OUTCOMES
+  minutes       String? // discussion notes / minutes of meeting
+  nextSteps     String?
+  completedAt   DateTime?
+  reviewedById  String?
+  reviewedBy    User?     @relation("MeetingReviewer", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  reviewComment String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  attachments Attachment[]
+
+  @@index([ownerId, scheduledAt])
+  @@index([prospectId])
+}
+
+model Opportunity {
+  id                String    @id @default(cuid())
+  oppId             String    @unique // OPP-000001
+  prospectId        String
+  prospect          Prospect  @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  ownerId           String
+  owner             User      @relation("OpportunityOwner", fields: [ownerId], references: [id])
+  createdById       String
+  name              String
+  stage             String    @default("Qualification") // see OPP_STAGES
+  probability       Int       @default(10)
+  academicYear      String?
+  expectedCloseDate DateTime?
+  amount            Float     @default(0) // sum of lines
+  closedAt          DateTime?
+  lostReason        String?
+  notes             String?
+  approvalStatus    String    @default("Not Required") // Not Required, Pending, Approved, Rejected
+  approverId        String?
+  approver          User?     @relation("OpportunityApprover", fields: [approverId], references: [id])
+  approvalComment   String?
+  approvedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  lines OpportunityLine[]
+
+  @@index([ownerId, stage])
+  @@index([prospectId])
+}
+
+model OpportunityLine {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  programmeId   String
+  programme     Programme   @relation(fields: [programmeId], references: [id])
+  students      Int?
+  pricePerUnit  Float?
+  amount        Float       @default(0)
+  notes         String?
+}
+
+model Attachment {
+  id           String    @id @default(cuid())
+  prospectId   String
+  prospect     Prospect  @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  visitId      String?
+  visit        Visit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  meetingId    String?
+  meeting      Meeting?  @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  uploadedById String
+  uploadedBy   User      @relation(fields: [uploadedById], references: [id])
+  fileName     String
+  mimeType     String
+  size         Int
+  storageKey   String    @unique
+  caption      String?
+  createdAt    DateTime  @default(now())
+
+  @@index([prospectId])
+}
+
+model Setting {
+  key   String @id
+  value String
 }
 
 model FollowUp {
@@ -219,6 +344,7 @@ model FollowUp {
   createdById  String
   createdBy    User      @relation("FollowUpCreator", fields: [createdById], references: [id])
   type         String    @default("Call") // Call, Visit, Meeting, Email, WhatsApp, Other
+  priority     String    @default("Normal") // High, Normal, Low
   title        String
   notes        String?
   dueAt        DateTime
