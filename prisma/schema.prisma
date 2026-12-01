@@ -1,0 +1,244 @@
+// SQLite for local development. Switch provider to "postgresql" for production;
+// string-typed enums keep the schema portable.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         String // see src/lib/roles.ts
+  managerId    String?
+  manager      User?    @relation("Reporting", fields: [managerId], references: [id])
+  reports      User[]   @relation("Reporting")
+  // Comma-separated states this user covers (State Head / RSM regional scope)
+  states       String   @default("")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignedProspects Prospect[]      @relation("AssignedTo")
+  managedProspects  Prospect[]      @relation("ReportingManager")
+  createdProspects  Prospect[]      @relation("CreatedBy")
+  statusChanges     StatusHistory[]
+  visits            Visit[]
+  followUps         FollowUp[]      @relation("FollowUpAssignee")
+  createdFollowUps  FollowUp[]      @relation("FollowUpCreator")
+  auditLogs         AuditLog[]
+}
+
+model SalesStage {
+  id       String  @id @default(cuid())
+  name     String  @unique
+  order    Int
+  color    String  @default("slate")
+  isWon    Boolean @default(false)
+  isClosed Boolean @default(false)
+  isActive Boolean @default(true)
+
+  prospects Prospect[]
+  fromLogs  StatusHistory[] @relation("FromStage")
+  toLogs    StatusHistory[] @relation("ToStage")
+}
+
+model LeadSource {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  order     Int        @default(0)
+  isActive  Boolean    @default(true)
+  prospects Prospect[]
+}
+
+model Channel {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  order     Int        @default(0)
+  isActive  Boolean    @default(true)
+  prospects Prospect[]
+}
+
+model Programme {
+  id        String               @id @default(cuid())
+  name      String               @unique
+  code      String?
+  order     Int                  @default(0)
+  isActive  Boolean              @default(true)
+  prospects ProspectProgramme[]
+}
+
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}
+
+model Prospect {
+  id     String @id @default(cuid())
+  crmId  String @unique
+  // Basic information
+  schoolName  String
+  nameKey     String // normalised name used for duplicate detection
+  category    String? // CBSE, ICSE, State Board, IB, Cambridge, Other
+  schoolType  String? // Private, Government, Semi-Government, Trust-managed, Chain School
+  website     String?
+  email       String?
+  phone       String?
+  phoneKey    String? // last 10 digits
+  address     String?
+  pinCode     String?
+  // Geography
+  country     String  @default("India")
+  state       String?
+  district    String?
+  city        String?
+  area        String?
+  latitude    Float?
+  longitude   Float?
+  mapsUrl     String?
+  // Profile
+  studentCount   Int?
+  branchCount    Int?
+  grades         String  @default("") // comma-separated, see src/lib/constants.ts
+  affiliationNo  String?
+  managementName String?
+  principalName  String?
+  principalPhone String?
+  principalEmail String?
+  coordinatorName  String?
+  coordinatorPhone String?
+  coordinatorEmail String?
+  // Lead information
+  leadSourceId       String?
+  leadSource         LeadSource? @relation(fields: [leadSourceId], references: [id])
+  channelId          String?
+  channel            Channel?    @relation(fields: [channelId], references: [id])
+  assignedToId       String?
+  assignedTo         User?       @relation("AssignedTo", fields: [assignedToId], references: [id])
+  reportingManagerId String?
+  reportingManager   User?       @relation("ReportingManager", fields: [reportingManagerId], references: [id])
+  createdById        String
+  createdBy          User        @relation("CreatedBy", fields: [createdById], references: [id])
+  priority           String      @default("Warm") // Hot, Warm, Cold
+  estimatedPotential Float?
+  remarks            String?
+  programmeOther     String?
+  // Pipeline
+  stageId        String
+  stage          SalesStage  @relation(fields: [stageId], references: [id])
+  stageChangedAt DateTime    @default(now())
+  // Merge bookkeeping: merged records are kept (inactive) for traceability
+  mergedIntoId String?
+  mergedInto   Prospect?  @relation("Merge", fields: [mergedIntoId], references: [id])
+  mergedFrom   Prospect[] @relation("Merge")
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  programmes    ProspectProgramme[]
+  contacts      Contact[]
+  statusHistory StatusHistory[]
+  visits        Visit[]
+  followUps     FollowUp[]
+
+  @@index([nameKey])
+  @@index([city])
+  @@index([pinCode])
+  @@index([phoneKey])
+  @@index([email])
+  @@index([affiliationNo])
+  @@index([assignedToId])
+  @@index([state])
+}
+
+model ProspectProgramme {
+  prospectId  String
+  programmeId String
+  prospect    Prospect  @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  programme   Programme @relation(fields: [programmeId], references: [id])
+
+  @@id([prospectId, programmeId])
+}
+
+model Contact {
+  id          String   @id @default(cuid())
+  prospectId  String
+  prospect    Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  name        String
+  designation String?
+  phone       String?
+  email       String?
+  notes       String?
+  createdAt   DateTime @default(now())
+}
+
+model StatusHistory {
+  id          String      @id @default(cuid())
+  prospectId  String
+  prospect    Prospect    @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  fromStageId String?
+  fromStage   SalesStage? @relation("FromStage", fields: [fromStageId], references: [id])
+  toStageId   String
+  toStage     SalesStage  @relation("ToStage", fields: [toStageId], references: [id])
+  changedById String
+  changedBy   User        @relation(fields: [changedById], references: [id])
+  remarks     String
+  createdAt   DateTime    @default(now())
+
+  @@index([prospectId, createdAt])
+}
+
+// Preliminary: the full Daily Visits spec (PRD section 5) is still to come.
+model Visit {
+  id         String   @id @default(cuid())
+  prospectId String
+  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  visitDate  DateTime
+  purpose    String?
+  outcome    String?
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, visitDate])
+}
+
+model FollowUp {
+  id           String    @id @default(cuid())
+  prospectId   String
+  prospect     Prospect  @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  assignedToId String
+  assignedTo   User      @relation("FollowUpAssignee", fields: [assignedToId], references: [id])
+  createdById  String
+  createdBy    User      @relation("FollowUpCreator", fields: [createdById], references: [id])
+  type         String    @default("Call") // Call, Visit, Meeting, Email, WhatsApp, Other
+  title        String
+  notes        String?
+  dueAt        DateTime
+  status       String    @default("Open") // Open, Done, Cancelled
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([assignedToId, status, dueAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  details   String? // JSON
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

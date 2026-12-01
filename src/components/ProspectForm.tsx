@@ -1,0 +1,380 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { COUNTRIES, GEO, STATES } from "@/lib/geo";
+import { GRADES, PRIORITIES, SCHOOL_CATEGORIES, SCHOOL_TYPES } from "@/lib/constants";
+import { formatDate } from "@/lib/format";
+import { checkDuplicates, saveProspect, type DuplicateView } from "@/server/prospect-actions";
+import { Icon } from "./Icon";
+
+type Option = { id: string; name: string };
+type UserOption = { id: string; name: string; managerId: string | null };
+type Contact = { name: string; designation?: string; phone?: string; email?: string };
+
+export type ProspectFormValues = Partial<{
+  id: string; crmId: string; schoolName: string; category: string | null; schoolType: string | null;
+  website: string | null; email: string | null; phone: string | null; address: string | null; pinCode: string | null;
+  country: string; state: string | null; district: string | null; city: string | null; area: string | null;
+  latitude: number | null; longitude: number | null; mapsUrl: string | null;
+  studentCount: number | null; branchCount: number | null; grades: string; affiliationNo: string | null;
+  managementName: string | null; principalName: string | null; principalPhone: string | null; principalEmail: string | null;
+  coordinatorName: string | null; coordinatorPhone: string | null; coordinatorEmail: string | null;
+  leadSourceId: string | null; channelId: string | null; assignedToId: string | null; reportingManagerId: string | null;
+  priority: string; estimatedPotential: number | null; remarks: string | null; programmeOther: string | null;
+  createdAt: Date;
+  programmeIds: string[]; contacts: Contact[];
+}>;
+
+const v = (x: unknown) => (x === null || x === undefined ? "" : String(x));
+
+function Fieldset({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="card p-4 sm:p-5">
+      <legend className="sr-only">{title}</legend>
+      <h2 className="mb-4 text-sm font-semibold text-slate-800">{title}</h2>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </fieldset>
+  );
+}
+
+function F({ label, name, error, required, className, children }: {
+  label: string; name: string; error?: string; required?: boolean; className?: string; children: React.ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label className="label" htmlFor={name}>{label}{required && <span className="text-rose-500"> *</span>}</label>
+      {children}
+      {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
+    </div>
+  );
+}
+
+export function ProspectForm({
+  initial, sources, channels, programmes, users, managers, canAssign, currentUserId,
+}: {
+  initial?: ProspectFormValues; sources: Option[]; channels: Option[]; programmes: Option[];
+  users: UserOption[]; managers: UserOption[]; canAssign: boolean; currentUserId: string;
+}) {
+  const isEdit = !!initial?.id;
+  const [state, formAction, pending] = useActionState(saveProspect, undefined);
+  const [, startTransition] = useTransition();
+  const formRef = useRef<HTMLFormElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
+
+  const [stateName, setStateName] = useState(v(initial?.state) || "Gujarat");
+  const [district, setDistrict] = useState(v(initial?.district));
+  const [city, setCity] = useState(v(initial?.city));
+  const districts = useMemo(() => Object.keys(GEO[stateName] ?? {}).sort(), [stateName]);
+  const cities = useMemo(() => GEO[stateName]?.[district] ?? [], [stateName, district]);
+
+  const [assignedTo, setAssignedTo] = useState(v(initial?.assignedToId) || currentUserId);
+  const [manager, setManager] = useState(v(initial?.reportingManagerId) || managers.find((u) => u.id === (v(initial?.assignedToId) || currentUserId))?.managerId || "");
+
+  const [contacts, setContacts] = useState<Contact[]>(initial?.contacts ?? []);
+  const [programmeIds, setProgrammeIds] = useState<string[]>(initial?.programmeIds ?? []);
+  const otherProgramme = programmes.find((p) => p.name === "Other");
+
+  const [liveDuplicates, setLiveDuplicates] = useState<DuplicateView[]>([]);
+  const duplicates = state?.duplicates ?? liveDuplicates;
+  const errors = state?.fieldErrors ?? {};
+
+  // Live duplicate check (new prospects only) once the key identifiers are filled.
+  const runCheck = () => {
+    if (isEdit || !formRef.current) return;
+    const fd = new FormData(formRef.current);
+    const get = (k: string) => String(fd.get(k) ?? "").trim() || null;
+    const schoolName = get("schoolName");
+    if (!schoolName || schoolName.length < 3) return setLiveDuplicates([]);
+    checkDuplicates({
+      schoolName, city: get("city"), pinCode: get("pinCode"), phone: get("phone"), email: get("email"), affiliationNo: get("affiliationNo"),
+    }).then(setLiveDuplicates).catch(() => {});
+  };
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const scheduleCheck = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(runCheck, 500);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const submit = (e: React.FormEvent<HTMLFormElement>, confirm = false) => {
+    e.preventDefault();
+    if (confirmRef.current) confirmRef.current.value = confirm ? "yes" : "";
+    const fd = new FormData(formRef.current!);
+    startTransition(() => formAction(fd));
+  };
+
+  return (
+    <form ref={formRef} onSubmit={(e) => submit(e)} onChange={scheduleCheck} className="space-y-5" noValidate>
+      {isEdit && <input type="hidden" name="id" value={initial!.id} />}
+      <input type="hidden" name="confirmDuplicate" ref={confirmRef} />
+      <input type="hidden" name="contacts" value={JSON.stringify(contacts)} />
+
+      {state?.error && !duplicates.length && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{state.error}</div>
+      )}
+
+      {duplicates.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <div className="flex items-start gap-2 text-amber-900">
+            <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold">Possible duplicate{duplicates.length > 1 ? "s" : ""} found</p>
+              <p className="text-xs text-amber-800">Check these existing records before creating a new one. Matches across all teams are shown.</p>
+              <ul className="mt-3 divide-y divide-amber-200 rounded-lg border border-amber-200 bg-white">
+                {duplicates.map((d) => (
+                  <li key={d.id} className="flex flex-col gap-1 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <span className="font-medium">{d.schoolName}</span>{" "}
+                      <span className="text-xs text-slate-500">{d.crmId} · {[d.city, d.pinCode].filter(Boolean).join(" ")} · {d.owner ?? "Unassigned"} · {d.stage}</span>
+                      <div className="text-xs text-slate-600">{d.reasons.join(", ")}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`badge ${d.level === "strong" ? "bg-rose-50 text-rose-700 ring-rose-200" : "bg-amber-50 text-amber-800 ring-amber-200"}`}>
+                        {d.level === "strong" ? "Likely duplicate" : "Possible"} · {d.score}
+                      </span>
+                      {d.canView && <Link href={`/prospects/${d.id}`} target="_blank" className="text-xs font-medium text-brand-600 hover:underline">Open</Link>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {state?.duplicates && (
+                <button type="button" className="btn-secondary mt-3" disabled={pending}
+                  onClick={(e) => submit(e as unknown as React.FormEvent<HTMLFormElement>, true)}>
+                  This is a different school, create anyway
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Fieldset title="Basic information">
+        <F label="School name" name="schoolName" required error={errors.schoolName} className="sm:col-span-2">
+          <input id="schoolName" name="schoolName" defaultValue={v(initial?.schoolName)} className="input" required autoFocus={!isEdit} />
+        </F>
+        <F label="School code / CRM ID" name="crmId">
+          <input id="crmId" className="input bg-slate-50" value={initial?.crmId ?? "Auto-generated on save"} readOnly />
+        </F>
+        <F label="School category" name="category">
+          <select id="category" name="category" defaultValue={v(initial?.category)} className="input">
+            <option value="">Select…</option>
+            {SCHOOL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </F>
+        <F label="School type" name="schoolType">
+          <select id="schoolType" name="schoolType" defaultValue={v(initial?.schoolType)} className="input">
+            <option value="">Select…</option>
+            {SCHOOL_TYPES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </F>
+        <F label="Website" name="website">
+          <input id="website" name="website" type="url" defaultValue={v(initial?.website)} className="input" placeholder="https://" />
+        </F>
+        <F label="School email" name="email" error={errors.email}>
+          <input id="email" name="email" type="email" defaultValue={v(initial?.email)} className="input" />
+        </F>
+        <F label="School phone" name="phone">
+          <input id="phone" name="phone" type="tel" defaultValue={v(initial?.phone)} className="input" />
+        </F>
+        <F label="PIN code" name="pinCode">
+          <input id="pinCode" name="pinCode" inputMode="numeric" maxLength={6} defaultValue={v(initial?.pinCode)} className="input" />
+        </F>
+        <F label="Address" name="address" className="sm:col-span-2 lg:col-span-3">
+          <textarea id="address" name="address" rows={2} defaultValue={v(initial?.address)} className="input" />
+        </F>
+      </Fieldset>
+
+      <Fieldset title="Geography">
+        <F label="Country" name="country">
+          <select id="country" name="country" defaultValue={v(initial?.country) || "India"} className="input">
+            {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </F>
+        <F label="State" name="state">
+          <select id="state" name="state" value={stateName} className="input"
+            onChange={(e) => { setStateName(e.target.value); setDistrict(""); setCity(""); }}>
+            <option value="">Select…</option>
+            {STATES.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </F>
+        <F label="District" name="district">
+          <select id="district" name="district" value={district} className="input" disabled={!districts.length}
+            onChange={(e) => { setDistrict(e.target.value); setCity(""); }}>
+            <option value="">{districts.length ? "Select…" : "Select a state first"}</option>
+            {districts.map((d) => <option key={d}>{d}</option>)}
+          </select>
+        </F>
+        <F label="City" name="city">
+          <input id="city" name="city" list="city-options" value={city} onChange={(e) => setCity(e.target.value)} className="input"
+            placeholder={district ? "Pick or type a city" : "Select a district first"} />
+          <datalist id="city-options">{cities.map((c) => <option key={c} value={c} />)}</datalist>
+        </F>
+        <F label="Area / locality" name="area">
+          <input id="area" name="area" defaultValue={v(initial?.area)} className="input" />
+        </F>
+        <F label="Google Maps link" name="mapsUrl">
+          <input id="mapsUrl" name="mapsUrl" type="url" defaultValue={v(initial?.mapsUrl)} className="input" placeholder="https://maps.google.com/…" />
+        </F>
+        <F label="Latitude" name="latitude">
+          <input id="latitude" name="latitude" inputMode="decimal" defaultValue={v(initial?.latitude)} className="input" />
+        </F>
+        <F label="Longitude" name="longitude">
+          <input id="longitude" name="longitude" inputMode="decimal" defaultValue={v(initial?.longitude)} className="input" />
+        </F>
+        <div className="flex items-end">
+          <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => {
+            navigator.geolocation?.getCurrentPosition((pos) => {
+              const f = formRef.current!;
+              (f.elements.namedItem("latitude") as HTMLInputElement).value = pos.coords.latitude.toFixed(6);
+              (f.elements.namedItem("longitude") as HTMLInputElement).value = pos.coords.longitude.toFixed(6);
+            });
+          }}>Use my current location</button>
+        </div>
+      </Fieldset>
+
+      <Fieldset title="School profile">
+        <F label="Approx. number of students" name="studentCount">
+          <input id="studentCount" name="studentCount" type="number" min={0} defaultValue={v(initial?.studentCount)} className="input" />
+        </F>
+        <F label="Number of branches" name="branchCount">
+          <input id="branchCount" name="branchCount" type="number" min={0} defaultValue={v(initial?.branchCount)} className="input" />
+        </F>
+        <F label="Board affiliation number" name="affiliationNo">
+          <input id="affiliationNo" name="affiliationNo" defaultValue={v(initial?.affiliationNo)} className="input" />
+        </F>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <span className="label">Grades available</span>
+          <div className="flex flex-wrap gap-2">
+            {GRADES.map((g) => (
+              <label key={g} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                <input type="checkbox" name="grades" value={g} defaultChecked={initial?.grades?.split(",").includes(g)} className="accent-brand-600" />
+                {g.replace("Grade ", "")}
+              </label>
+            ))}
+          </div>
+        </div>
+        <F label="School management / trust name" name="managementName" className="sm:col-span-2 lg:col-span-3">
+          <input id="managementName" name="managementName" defaultValue={v(initial?.managementName)} className="input" />
+        </F>
+        <F label="Principal name" name="principalName">
+          <input id="principalName" name="principalName" defaultValue={v(initial?.principalName)} className="input" />
+        </F>
+        <F label="Principal contact number" name="principalPhone">
+          <input id="principalPhone" name="principalPhone" type="tel" defaultValue={v(initial?.principalPhone)} className="input" />
+        </F>
+        <F label="Principal email" name="principalEmail" error={errors.principalEmail}>
+          <input id="principalEmail" name="principalEmail" type="email" defaultValue={v(initial?.principalEmail)} className="input" />
+        </F>
+        <F label="School coordinator name" name="coordinatorName">
+          <input id="coordinatorName" name="coordinatorName" defaultValue={v(initial?.coordinatorName)} className="input" />
+        </F>
+        <F label="Coordinator contact number" name="coordinatorPhone">
+          <input id="coordinatorPhone" name="coordinatorPhone" type="tel" defaultValue={v(initial?.coordinatorPhone)} className="input" />
+        </F>
+        <F label="Coordinator email" name="coordinatorEmail" error={errors.coordinatorEmail}>
+          <input id="coordinatorEmail" name="coordinatorEmail" type="email" defaultValue={v(initial?.coordinatorEmail)} className="input" />
+        </F>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="label mb-0">Other important contact persons</span>
+            <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setContacts([...contacts, { name: "" }])}>
+              <Icon name="plus" className="h-3.5 w-3.5" /> Add contact
+            </button>
+          </div>
+          {contacts.length === 0 && <p className="text-xs text-slate-400">No additional contacts.</p>}
+          <div className="space-y-2">
+            {contacts.map((c, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+                {(["name", "designation", "phone", "email"] as const).map((k) => (
+                  <input key={k} placeholder={k[0].toUpperCase() + k.slice(1)} value={c[k] ?? ""} className="input"
+                    onChange={(e) => setContacts(contacts.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />
+                ))}
+                <button type="button" className="btn-ghost col-span-2 sm:col-span-1" aria-label="Remove contact"
+                  onClick={() => setContacts(contacts.filter((_, j) => j !== i))}>
+                  <Icon name="x" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Fieldset>
+
+      <Fieldset title="Lead information">
+        <F label="Lead source" name="leadSourceId">
+          <select id="leadSourceId" name="leadSourceId" defaultValue={v(initial?.leadSourceId)} className="input">
+            <option value="">Select…</option>
+            {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </F>
+        <F label="Prospect channel" name="channelId">
+          <select id="channelId" name="channelId" defaultValue={v(initial?.channelId)} className="input">
+            <option value="">Select…</option>
+            {channels.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </F>
+        <F label="Lead priority" name="priority" error={errors.priority}>
+          <div className="flex gap-2">
+            {PRIORITIES.map((p) => (
+              <label key={p} className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:font-medium">
+                <input type="radio" name="priority" value={p} defaultChecked={(initial?.priority ?? "Warm") === p} className="sr-only" />
+                {p}
+              </label>
+            ))}
+          </div>
+        </F>
+        <F label="Assigned salesperson" name="assignedToId">
+          <select id="assignedToId" name="assignedToId" value={assignedTo} disabled={!canAssign} className="input"
+            onChange={(e) => {
+              setAssignedTo(e.target.value);
+              setManager(managers.find((u) => u.id === e.target.value)?.managerId ?? "");
+            }}>
+            {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+          {!canAssign && <input type="hidden" name="assignedToId" value={assignedTo} />}
+        </F>
+        <F label="Reporting manager" name="reportingManagerId">
+          <select id="reportingManagerId" name="reportingManagerId" value={manager} disabled={!canAssign} className="input"
+            onChange={(e) => setManager(e.target.value)}>
+            <option value="">—</option>
+            {managers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+          {!canAssign && <input type="hidden" name="reportingManagerId" value={manager} />}
+        </F>
+        <F label="Date of prospect creation" name="createdAt">
+          <input id="createdAt" className="input bg-slate-50" readOnly
+            value={formatDate(initial?.createdAt ?? new Date())} />
+        </F>
+        <F label="Estimated business potential (₹)" name="estimatedPotential">
+          <input id="estimatedPotential" name="estimatedPotential" inputMode="numeric" defaultValue={v(initial?.estimatedPotential)} className="input" />
+        </F>
+        <F label="Remarks" name="remarks" className="sm:col-span-2">
+          <textarea id="remarks" name="remarks" rows={2} defaultValue={v(initial?.remarks)} className="input" />
+        </F>
+      </Fieldset>
+
+      <fieldset className="card p-4 sm:p-5">
+        <h2 className="mb-1 text-sm font-semibold text-slate-800">Interested programmes</h2>
+        <p className="mb-4 text-xs text-slate-500">Select every programme the school is interested in.</p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {programmes.map((p) => (
+            <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+              <input type="checkbox" name="programmes" value={p.id} className="accent-brand-600"
+                checked={programmeIds.includes(p.id)}
+                onChange={(e) => setProgrammeIds(e.target.checked ? [...programmeIds, p.id] : programmeIds.filter((x) => x !== p.id))} />
+              {p.name}
+            </label>
+          ))}
+        </div>
+        {otherProgramme && programmeIds.includes(otherProgramme.id) && (
+          <input name="programmeOther" defaultValue={v(initial?.programmeOther)} placeholder="Describe the other programme" className="input mt-3" />
+        )}
+      </fieldset>
+
+      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+        <Link href={isEdit ? `/prospects/${initial!.id}` : "/prospects"} className="btn-secondary">Cancel</Link>
+        <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : isEdit ? "Save changes" : "Create prospect"}</button>
+      </div>
+    </form>
+  );
+}

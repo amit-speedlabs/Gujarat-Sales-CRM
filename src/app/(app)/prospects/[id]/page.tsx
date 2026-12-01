@@ -1,0 +1,176 @@
+import Link from "next/link";
+import { Field, PageHeader, PriorityBadge, Section, StageBadge, Empty } from "@/components/ui";
+import { FollowUpForm, ReassignForm, StatusChangeForm, VisitForm } from "@/components/ProspectActions";
+import { Icon } from "@/components/Icon";
+import { can } from "@/lib/roles";
+import { formatDate, formatDateTime, formatINR } from "@/lib/format";
+import { setFollowUpStatus } from "@/server/prospect-actions";
+import { getAssignableUsers, getMasterData, getProspectForView } from "@/server/queries";
+
+export default async function ProspectDetailPage({
+  params, searchParams,
+}: { params: Promise<{ id: string }>; searchParams: Promise<{ merged?: string }> }) {
+  const { id } = await params;
+  const { merged } = await searchParams;
+  const { prospect: p, user, scopeUser, teamIds, canEdit } = await getProspectForView(id);
+  const [{ stages }, assignable] = await Promise.all([getMasterData(), getAssignableUsers(scopeUser, teamIds)]);
+  const editable = canEdit && p.isActive;
+
+  return (
+    <>
+      {merged && (
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Merged {merged} into this record. Its history, visits, follow-ups and contacts now live here.
+        </div>
+      )}
+      {p.mergedInto && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          This record was merged into <Link className="font-medium underline" href={`/prospects/${p.mergedInto.id}`}>{p.mergedInto.crmId} · {p.mergedInto.schoolName}</Link> and is read-only.
+        </div>
+      )}
+      <PageHeader
+        title={p.schoolName}
+        subtitle={[p.crmId, p.category, p.schoolType, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+        actions={
+          <>
+            {editable && can(user.role, "prospects.merge") && (
+              <Link href={`/prospects/${p.id}/merge`} className="btn-secondary"><Icon name="merge" /> Merge duplicate</Link>
+            )}
+            {editable && <Link href={`/prospects/${p.id}/edit`} className="btn-primary">Edit prospect</Link>}
+          </>
+        }
+      />
+
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <StageBadge name={p.stage.name} color={p.stage.color} />
+        <PriorityBadge priority={p.priority} />
+        <span className="text-xs text-slate-500">Owner: {p.assignedTo?.name ?? "Unassigned"}{p.reportingManager ? ` · Manager: ${p.reportingManager.name}` : ""}</span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Section title="School details">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Phone" value={p.phone} />
+              <Field label="Email" value={p.email} />
+              <Field label="Website" value={p.website && <a className="text-brand-600 hover:underline" href={p.website} target="_blank" rel="noreferrer">{p.website}</a>} />
+              <Field label="Address" value={[p.address, p.area].filter(Boolean).join(", ")} />
+              <Field label="District / City" value={[p.district, p.city].filter(Boolean).join(" / ")} />
+              <Field label="PIN code" value={p.pinCode} />
+              <Field label="Location" value={p.mapsUrl ? <a className="text-brand-600 hover:underline" href={p.mapsUrl} target="_blank" rel="noreferrer">Open map</a> : p.latitude ? `${p.latitude}, ${p.longitude}` : null} />
+              <Field label="Students" value={p.studentCount?.toLocaleString("en-IN")} />
+              <Field label="Branches" value={p.branchCount} />
+              <Field label="Grades" value={p.grades.split(",").filter(Boolean).map((g) => g.replace("Grade ", "")).join(", ")} />
+              <Field label="Affiliation no." value={p.affiliationNo} />
+              <Field label="Management / trust" value={p.managementName} />
+              <Field label="Principal" value={[p.principalName, p.principalPhone, p.principalEmail].filter(Boolean).join(" · ")} />
+              <Field label="Coordinator" value={[p.coordinatorName, p.coordinatorPhone, p.coordinatorEmail].filter(Boolean).join(" · ")} />
+            </dl>
+          </Section>
+
+          <Section title="Lead information">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Lead source" value={p.leadSource?.name} />
+              <Field label="Channel" value={p.channel?.name} />
+              <Field label="Estimated potential" value={formatINR(p.estimatedPotential)} />
+              <Field label="Created" value={`${formatDate(p.createdAt)} by ${p.createdBy.name}`} />
+              <Field label="In current stage since" value={formatDate(p.stageChangedAt)} />
+              <div className="sm:col-span-2 lg:col-span-3">
+                <dt className="text-xs text-slate-500">Interested programmes</dt>
+                <dd className="mt-1 flex flex-wrap gap-1.5">
+                  {p.programmes.length ? p.programmes.map((x) => (
+                    <span key={x.programmeId} className="badge bg-brand-50 text-brand-700 ring-brand-100">
+                      {x.programme.name === "Other" && p.programmeOther ? `Other: ${p.programmeOther}` : x.programme.name}
+                    </span>
+                  )) : <span className="text-sm text-slate-400">—</span>}
+                </dd>
+              </div>
+              {p.remarks && <div className="sm:col-span-2 lg:col-span-3"><Field label="Remarks" value={<span className="whitespace-pre-line">{p.remarks}</span>} /></div>}
+            </dl>
+          </Section>
+
+          <Section title={`Contacts (${p.contacts.length})`}>
+            {p.contacts.length === 0 ? <p className="text-sm text-slate-500">No additional contacts.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {p.contacts.map((c) => (
+                  <li key={c.id} className="py-2 text-sm">
+                    <span className="font-medium">{c.name}</span>{c.designation && <span className="text-slate-500"> · {c.designation}</span>}
+                    <div className="text-xs text-slate-500">{[c.phone, c.email].filter(Boolean).join(" · ")}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title={`Follow-ups & tasks (${p.followUps.length})`}>
+            {editable && <div className="mb-4"><FollowUpForm prospectId={p.id} /></div>}
+            {p.followUps.length === 0 ? <p className="text-sm text-slate-500">No follow-ups yet.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {p.followUps.map((f) => (
+                  <li key={f.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+                    <div>
+                      <span className={f.status === "Done" ? "text-slate-400 line-through" : "font-medium"}>{f.title}</span>
+                      <div className="text-xs text-slate-500">{f.type} · due {formatDateTime(f.dueAt)} · {f.assignedTo.name} · {f.status}</div>
+                    </div>
+                    {editable && f.status === "Open" && (
+                      <form action={setFollowUpStatus}>
+                        <input type="hidden" name="id" value={f.id} />
+                        <button name="status" value="Done" className="btn-ghost px-2 py-1 text-xs">Mark done</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title={`Visits (${p.visits.length})`}>
+            {editable && <div className="mb-4"><VisitForm fixedProspectId={p.id} /></div>}
+            {p.visits.length === 0 ? <p className="text-sm text-slate-500">No visits recorded.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {p.visits.map((v) => (
+                  <li key={v.id} className="py-2 text-sm">
+                    <span className="font-medium">{formatDate(v.visitDate)}</span> · {v.user.name}{v.purpose && ` · ${v.purpose}`}
+                    {v.outcome && <div className="text-xs text-slate-600">Outcome: {v.outcome}</div>}
+                    {v.notes && <div className="text-xs text-slate-500">{v.notes}</div>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+
+        <div className="space-y-6">
+          {editable && (
+            <Section title="Change status">
+              <StatusChangeForm prospectId={p.id} currentStageId={p.stageId} stages={stages} />
+            </Section>
+          )}
+          {editable && can(user.role, "prospects.assign") && (
+            <Section title="Assign salesperson">
+              <ReassignForm prospectId={p.id} currentId={p.assignedToId} users={assignable} />
+            </Section>
+          )}
+          <Section title="Status history">
+            {p.statusHistory.length === 0 ? <Empty>No history yet.</Empty> : (
+              <ol className="relative space-y-4 border-l border-slate-200 pl-4">
+                {p.statusHistory.map((h) => (
+                  <li key={h.id} className="relative">
+                    <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-white" />
+                    <div className="text-sm">
+                      {h.fromStage && h.fromStage.id !== h.toStage.id ? (
+                        <><span className="text-slate-500">{h.fromStage.name}</span> → <span className="font-medium">{h.toStage.name}</span></>
+                      ) : h.fromStage ? <span className="font-medium">Note</span> : <span className="font-medium">{h.toStage.name}</span>}
+                    </div>
+                    <div className="text-xs text-slate-500">{h.changedBy.name} · {formatDateTime(h.createdAt)}</div>
+                    <div className="mt-1 whitespace-pre-line text-xs text-slate-700">{h.remarks}</div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Section>
+        </div>
+      </div>
+    </>
+  );
+}

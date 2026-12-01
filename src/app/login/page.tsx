@@ -1,0 +1,25 @@
+"use client";
+
+import { useActionState } from "react";
+import { login } from "@/server/auth-actions";
+
+export default function LoginPage() {
+  const [state, action, pending] = useActionState(login, undefined);
+  return (
+    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-900 to-brand-700 px-4">
+      <form action={action} className="card w-full max-w-sm p-6 sm:p-8">
+        <div className="mb-6">
+          <div className="mb-3 grid h-10 w-10 place-items-center rounded-lg bg-brand-600 text-lg font-bold text-white">S</div>
+          <h1 className="text-lg font-semibold">Sign in to School Sales CRM</h1>
+          <p className="mt-1 text-sm text-slate-500">Use your work email and password.</p>
+        </div>
+        <label className="label" htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" required autoComplete="username" className="input mb-4" />
+        <label className="label" htmlFor="password">Password</label>
+        <input id="password" name="password" type="password" required autoComplete="current-password" className="input mb-4" />
+        {state?.error && <p className="mb-4 text-sm text-rose-600">{state.error}</p>}
+        <button className="btn-primary w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+      </form>
+    </div>
+  );
+}
