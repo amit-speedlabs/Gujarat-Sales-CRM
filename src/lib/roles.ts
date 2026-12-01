@@ -32,6 +32,8 @@ export const PERMISSIONS = [
   "reports.view",
   "data.export",
   "data.import",
+  "meetings.review", // review meeting outcomes of team members
+  "opportunities.approve", // approve high-value opportunities
   "settings.manage", // stages, lead sources, channels, programmes
   "audit.view",
 ] as const;
@@ -40,7 +42,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 const ALL: Permission[] = [...PERMISSIONS];
 const FIELD: Permission[] = ["prospects.create", "prospects.edit", "pipeline.view"];
-const MANAGER: Permission[] = [...FIELD, "team.view", "prospects.assign", "reports.view"];
+const MANAGER: Permission[] = [...FIELD, "team.view", "prospects.assign", "reports.view", "meetings.review"];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   SUPER_ADMIN: ALL,
@@ -54,8 +56,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "data.export",
     "data.import",
   ],
-  STATE_HEAD: [...MANAGER, "prospects.viewRegion", "data.export"],
-  RSM: [...MANAGER, "prospects.viewRegion", "data.export"],
+  STATE_HEAD: [...MANAGER, "prospects.viewRegion", "opportunities.approve", "data.export"],
+  RSM: [...MANAGER, "prospects.viewRegion", "opportunities.approve", "data.export"],
   ASM: MANAGER,
   BDM: [...FIELD, "reports.view"],
   SALES_EXEC: FIELD,

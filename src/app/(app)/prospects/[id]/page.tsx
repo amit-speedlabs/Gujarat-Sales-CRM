@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Field, PageHeader, PriorityBadge, Section, StageBadge, Empty } from "@/components/ui";
-import { FollowUpForm, ReassignForm, StatusChangeForm, VisitForm } from "@/components/ProspectActions";
+import { FollowUpForm, ReassignForm, StatusChangeForm } from "@/components/ProspectActions";
+import { AttachmentGallery, UploadForm } from "@/components/Attachments";
 import { Icon } from "@/components/Icon";
 import { can } from "@/lib/roles";
-import { formatDate, formatDateTime, formatINR } from "@/lib/format";
+import { formatDate, formatDateTime, formatINR, formatTime } from "@/lib/format";
 import { setFollowUpStatus } from "@/server/prospect-actions";
 import { getAssignableUsers, getMasterData, getProspectForView } from "@/server/queries";
 
@@ -124,19 +125,51 @@ export default async function ProspectDetailPage({
             )}
           </Section>
 
-          <Section title={`Visits (${p.visits.length})`}>
-            {editable && <div className="mb-4"><VisitForm fixedProspectId={p.id} /></div>}
+          <Section title={`Visits (${p.visits.length})`} actions={editable && <Link href={`/visits/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">Log visit</Link>}>
             {p.visits.length === 0 ? <p className="text-sm text-slate-500">No visits recorded.</p> : (
               <ul className="divide-y divide-slate-100">
                 {p.visits.map((v) => (
                   <li key={v.id} className="py-2 text-sm">
-                    <span className="font-medium">{formatDate(v.visitDate)}</span> · {v.user.name}{v.purpose && ` · ${v.purpose}`}
-                    {v.outcome && <div className="text-xs text-slate-600">Outcome: {v.outcome}</div>}
-                    {v.notes && <div className="text-xs text-slate-500">{v.notes}</div>}
+                    <Link href={`/visits/${v.id}`} className="font-medium hover:text-brand-600">{formatDate(v.visitDate)} {formatTime(v.checkInAt ?? v.visitDate)}</Link> · {v.visitType} · {v.user.name}
+                    <div className="text-xs text-slate-600">{[v.outcome, v.personMet && `met ${v.personMet}`, v.checkInLat != null ? "GPS ✓" : null, v._count.attachments ? `${v._count.attachments} photos` : null].filter(Boolean).join(" · ")}</div>
                   </li>
                 ))}
               </ul>
             )}
+          </Section>
+
+          <Section title={`Meetings (${p.meetings.length})`} actions={editable && <Link href={`/meetings/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">Schedule meeting</Link>}>
+            {p.meetings.length === 0 ? <p className="text-sm text-slate-500">No meetings yet.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {p.meetings.map((m) => (
+                  <li key={m.id} className="py-2 text-sm">
+                    <Link href={`/meetings/${m.id}`} className="font-medium hover:text-brand-600">{m.title}</Link>
+                    <div className="text-xs text-slate-500">{formatDateTime(m.scheduledAt)} · {m.status}{m.outcome && ` · ${m.outcome}`} · {m.owner.name}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title={`Opportunities (${p.opportunities.length})`} actions={editable && <Link href={`/opportunities/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">New opportunity</Link>}>
+            {p.opportunities.length === 0 ? <p className="text-sm text-slate-500">No opportunities yet.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {p.opportunities.map((o) => (
+                  <li key={o.id} className="flex justify-between gap-2 py-2 text-sm">
+                    <div>
+                      <Link href={`/opportunities/${o.id}`} className="font-medium hover:text-brand-600">{o.name}</Link>
+                      <div className="text-xs text-slate-500">{o.oppId} · {o.stage} · {o.owner.name}{o.expectedCloseDate && ` · close ${formatDate(o.expectedCloseDate)}`}</div>
+                    </div>
+                    <span className="font-medium tabular-nums">{formatINR(o.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title={`Documents & photos (${p.attachments.length})`}>
+            {editable && <div className="mb-4"><UploadForm prospectId={p.id} /></div>}
+            <AttachmentGallery files={p.attachments} />
           </Section>
         </div>
 

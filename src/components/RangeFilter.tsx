@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { istDateString } from "@/lib/format";
+
+/** GET form with from/to dates, an optional salesperson picker and quick presets. */
+export function RangeFilter({
+  from, to, owner, owners, extra, basePath,
+}: {
+  from: string; to: string; owner?: string; owners?: { id: string; name: string }[];
+  extra?: Record<string, string | undefined>; basePath: string;
+}) {
+  const today = istDateString();
+  const weekAgo = istDateString(new Date(Date.now() - 6 * 864e5));
+  const monthStart = `${today.slice(0, 8)}01`;
+  const link = (f: string, t: string) => {
+    const sp = new URLSearchParams({ ...(Object.fromEntries(Object.entries(extra ?? {}).filter(([, v]) => v)) as Record<string, string>), from: f, to: t });
+    if (owner) sp.set("owner", owner);
+    return `${basePath}?${sp}`;
+  };
+  return (
+    <form method="get" className="card mb-4 flex flex-wrap items-end gap-2 p-3">
+      {Object.entries(extra ?? {}).map(([k, v]) => v && <input key={k} type="hidden" name={k} value={v} />)}
+      <div>
+        <label className="label" htmlFor="from">From</label>
+        <input id="from" name="from" type="date" defaultValue={from} className="input" />
+      </div>
+      <div>
+        <label className="label" htmlFor="to">To</label>
+        <input id="to" name="to" type="date" defaultValue={to} className="input" />
+      </div>
+      {owners && (
+        <div className="min-w-[10rem] flex-1 sm:flex-none">
+          <label className="label" htmlFor="owner">Salesperson</label>
+          <select id="owner" name="owner" defaultValue={owner ?? ""} className="input">
+            <option value="">Everyone</option>
+            {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </div>
+      )}
+      <button className="btn-secondary">Apply</button>
+      <div className="flex gap-1 text-xs">
+        <Link className="btn-ghost px-2 py-1 text-xs" href={link(today, today)}>Today</Link>
+        <Link className="btn-ghost px-2 py-1 text-xs" href={link(weekAgo, today)}>7 days</Link>
+        <Link className="btn-ghost px-2 py-1 text-xs" href={link(monthStart, today)}>This month</Link>
+      </div>
+    </form>
+  );
+}

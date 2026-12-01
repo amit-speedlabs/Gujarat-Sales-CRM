@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 import { can } from "@/lib/roles";
 import { assignableUserIds, canEditProspect, canViewProspect } from "@/lib/scope";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateInput } from "@/lib/duplicates";
-import { GRADES, PRIORITIES } from "@/lib/constants";
+import { GRADES, PRIORITIES, TASK_PRIORITIES } from "@/lib/constants";
 import { num, str } from "@/lib/format";
 import { nextCrmId } from "./crm-id";
 
@@ -36,7 +36,7 @@ export async function checkDuplicates(input: DuplicateInput, excludeId?: string)
   const or: Prisma.ProspectWhereInput[] = [];
   if (firstToken.length >= 3) or.push({ nameKey: { contains: firstToken } });
   if (phoneKey(input.phone)) or.push({ phoneKey: phoneKey(input.phone) });
-  if (input.email) or.push({ email: input.email.trim() });
+  if (input.email) or.push({ email: { equals: input.email.trim(), mode: "insensitive" } });
   if (input.affiliationNo) or.push({ affiliationNo: input.affiliationNo.trim() });
   if (input.pinCode) or.push({ pinCode: input.pinCode.trim() });
   if (!or.length) return [];
@@ -324,24 +324,45 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
 }
 
 export async function addFollowUp(_prev: SimpleState | undefined, formData: FormData): Promise<SimpleState> {
-  const prospectId = String(formData.get("prospectId"));
+  const prospectId = String(formData.get("prospectId") ?? "");
   const ctx = await loadEditable(prospectId);
-  if (!ctx) return { error: "You cannot add follow-ups to this prospect." };
+  if (!ctx) return { error: "Choose a school you can work on." };
   const title = str(formData.get("title"));
   const due = str(formData.get("dueAt"));
   if (!title || !due) return { error: "Title and due date are required." };
+  // Managers may assign the task to anyone in their team; others get it themselves
+  // (or the school's owner when adding from the school page).
+  let assignedToId = str(formData.get("assignedToId")) ?? ctx.prospect.assignedToId ?? ctx.user.id;
+  if (assignedToId !== ctx.user.id && assignedToId !== ctx.prospect.assignedToId &&
+      !(can(ctx.user.role, "prospects.assign") && ctx.teamIds.includes(assignedToId))) assignedToId = ctx.user.id;
+  const priority = str(formData.get("priority")) ?? "Normal";
   await prisma.followUp.create({
     data: {
-      prospectId,
-      title,
+      prospectId, title, priority: TASK_PRIORITIES.includes(priority) ? priority : "Normal",
       type: str(formData.get("type")) ?? "Call",
       notes: str(formData.get("notes")),
       dueAt: new Date(due),
-      assignedToId: ctx.prospect.assignedToId ?? ctx.user.id,
+      assignedToId,
       createdById: ctx.user.id,
     },
   });
   revalidatePath(`/prospects/${prospectId}`);
+  revalidatePath("/followups");
+  return { ok: true };
+}
+
+export async function rescheduleFollowUp(_prev: SimpleState | undefined, formData: FormData): Promise<SimpleState> {
+  const { scopeUser, teamIds } = await getScope();
+  const id = String(formData.get("id"));
+  const due = str(formData.get("dueAt"));
+  if (!due) return { error: "Pick a new date." };
+  const f = await prisma.followUp.findUnique({ where: { id }, include: { prospect: true } });
+  if (!f || f.status !== "Open" || !canEditProspect(scopeUser, teamIds, f.prospect)) return { error: "Cannot reschedule this task." };
+  const note = str(formData.get("note"));
+  await prisma.followUp.update({
+    where: { id },
+    data: { dueAt: new Date(due), notes: [f.notes, `Rescheduled from ${f.dueAt.toISOString().slice(0, 16)}${note ? `: ${note}` : ""}`].filter(Boolean).join("\n") },
+  });
   revalidatePath("/followups");
   return { ok: true };
 }
@@ -356,25 +377,4 @@ export async function setFollowUpStatus(formData: FormData) {
   await prisma.followUp.update({ where: { id }, data: { status, completedAt: status === "Done" ? new Date() : null } });
   revalidatePath("/followups");
   revalidatePath(`/prospects/${f.prospectId}`);
-}
-
-export async function logVisit(_prev: SimpleState | undefined, formData: FormData): Promise<SimpleState> {
-  const prospectId = String(formData.get("prospectId") ?? "");
-  const ctx = await loadEditable(prospectId);
-  if (!ctx) return { error: "Choose a school you have access to." };
-  const date = str(formData.get("visitDate"));
-  if (!date) return { error: "Visit date is required." };
-  await prisma.visit.create({
-    data: {
-      prospectId,
-      userId: ctx.user.id,
-      visitDate: new Date(date),
-      purpose: str(formData.get("purpose")),
-      outcome: str(formData.get("outcome")),
-      notes: str(formData.get("notes")),
-    },
-  });
-  revalidatePath("/visits");
-  revalidatePath(`/prospects/${prospectId}`);
-  return { ok: true };
 }

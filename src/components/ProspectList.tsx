@@ -24,11 +24,11 @@ export async function ProspectList({
     AND: [
       baseWhere,
       { isActive: true },
-      q ? { OR: [{ schoolName: { contains: q } }, { crmId: { contains: q } }, { city: { contains: q } }, { principalName: { contains: q } }, { phone: { contains: q } }] } : {},
+      q ? { OR: [{ schoolName: { contains: q, mode: "insensitive" } }, { crmId: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }, { principalName: { contains: q, mode: "insensitive" } }, { phone: { contains: q, mode: "insensitive" } }] } : {},
       params.stage ? { stageId: params.stage } : {},
       params.priority ? { priority: params.priority } : {},
       params.state ? { state: params.state } : {},
-      params.city ? { city: { contains: params.city } } : {},
+      params.city ? { city: { contains: params.city, mode: "insensitive" } } : {},
       params.owner ? { assignedToId: params.owner } : {},
       params.programme ? { programmes: { some: { programmeId: params.programme } } } : {},
     ],

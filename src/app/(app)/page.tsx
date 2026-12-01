@@ -1,60 +1,155 @@
 import Link from "next/link";
-import { PageHeader, Section, StatCard, StageBadge, Empty } from "@/components/ui";
+import type { Prisma } from "@prisma/client";
+import { Empty, PageHeader, Section, StageBadge, StatCard } from "@/components/ui";
+import { ActivityTable, TrendBars } from "@/components/ActivityTable";
+import { RangeFilter } from "@/components/RangeFilter";
 import { Icon } from "@/components/Icon";
 import { getScope } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can, ROLES, isRole } from "@/lib/roles";
-import { prospectScopeWhere } from "@/lib/scope";
-import { OPPORTUNITY_STAGES } from "@/lib/constants";
-import { formatDateTime, formatINR } from "@/lib/format";
+import { activityScopeWhere, prospectScopeWhere } from "@/lib/scope";
+import { OPEN_OPP_STAGES } from "@/lib/opportunity";
+import { endOfIstDay, formatDateTime, formatINR, formatTime, istDateString, resolveRange, startOfIstDay } from "@/lib/format";
+import { teamActivity, visitTrend } from "@/server/metrics";
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  const { denied } = await searchParams;
+type P = { denied?: string; from?: string; to?: string };
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<P> }) {
+  const params = await searchParams;
   const { user, scopeUser, teamIds } = await getScope();
-  const scope = { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] };
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  const weekAgo = new Date(Date.now() - 7 * 864e5);
-  const isField = !can(user.role, "team.view") && !can(user.role, "prospects.viewAll");
+  const tier = can(user.role, "prospects.viewAll") ? "org" : can(user.role, "team.view") ? "team" : "field";
+  const range = resolveRange(params, "month");
+  const today = istDateString();
+  const todayStart = startOfIstDay(today);
+  const todayEnd = endOfIstDay(today);
+  const weekEnd = new Date(todayEnd.getTime() + 6 * 864e5);
 
-  const [stages, byStage, total, newThisMonth, hot, openOpps, overdue, upcoming, visitsWeek, recent] = await Promise.all([
+  const pScope: Prisma.ProspectWhereInput = { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] };
+  const mine = tier === "field";
+  const visitScope = mine ? { userId: user.id } : activityScopeWhere(scopeUser, teamIds, "userId");
+  const meetingScope = mine ? { ownerId: user.id } : activityScopeWhere(scopeUser, teamIds, "ownerId");
+  const taskScope = mine ? { assignedToId: user.id } : activityScopeWhere(scopeUser, teamIds, "assignedToId");
+  const oppScope = mine ? { ownerId: user.id } : activityScopeWhere(scopeUser, teamIds, "ownerId");
+
+  const [stages, byStage, totalProspects, hot, newInRange, visitsToday, visitsRange, meetingsToday, tasksDue, overdueCount, openOpps, wonRange, recent] = await Promise.all([
     prisma.salesStage.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
-    prisma.prospect.groupBy({ by: ["stageId"], where: scope, _count: true, _sum: { estimatedPotential: true } }),
-    prisma.prospect.count({ where: scope }),
-    prisma.prospect.count({ where: { ...scope, createdAt: { gte: monthStart } } }),
-    prisma.prospect.count({ where: { ...scope, priority: "Hot" } }),
-    prisma.prospect.aggregate({ where: { ...scope, stage: { name: { in: OPPORTUNITY_STAGES } } }, _count: true, _sum: { estimatedPotential: true } }),
-    prisma.followUp.count({ where: { status: "Open", dueAt: { lt: new Date() }, assignedToId: isField ? user.id : { in: teamIds } } }),
+    prisma.prospect.groupBy({ by: ["stageId"], where: pScope, _count: true }),
+    prisma.prospect.count({ where: pScope }),
+    prisma.prospect.count({ where: { AND: [pScope, { priority: "Hot" }] } }),
+    prisma.prospect.count({ where: { AND: [pScope, { createdAt: { gte: range.start, lte: range.end } }] } }),
+    prisma.visit.count({ where: { AND: [visitScope, { visitDate: { gte: todayStart, lte: todayEnd } }] } }),
+    prisma.visit.count({ where: { AND: [visitScope, { visitDate: { gte: range.start, lte: range.end } }] } }),
+    prisma.meeting.findMany({
+      where: { AND: [meetingScope, { status: "Scheduled", scheduledAt: { gte: todayStart, lte: mine ? weekEnd : todayEnd } }] },
+      orderBy: { scheduledAt: "asc" }, take: 8,
+      include: { prospect: { select: { schoolName: true } }, owner: { select: { name: true } } },
+    }),
     prisma.followUp.findMany({
-      where: { status: "Open", assignedToId: isField ? user.id : { in: teamIds } },
-      orderBy: { dueAt: "asc" }, take: 6,
+      where: { AND: [taskScope, { status: "Open", dueAt: { lte: todayEnd } }] },
+      orderBy: { dueAt: "asc" }, take: 8,
       include: { prospect: { select: { id: true, schoolName: true } }, assignedTo: { select: { name: true } } },
     }),
-    prisma.visit.count({ where: { visitDate: { gte: weekAgo }, ...(can(user.role, "prospects.viewAll") ? {} : { userId: { in: teamIds } }) } }),
+    prisma.followUp.count({ where: { AND: [taskScope, { status: "Open", dueAt: { lt: todayStart } }] } }),
+    prisma.opportunity.findMany({ where: { AND: [oppScope, { stage: { in: OPEN_OPP_STAGES } }] }, select: { amount: true, probability: true } }),
+    prisma.opportunity.aggregate({ where: { AND: [oppScope, { stage: "Won", closedAt: { gte: range.start, lte: range.end } }] }, _sum: { amount: true }, _count: true }),
     prisma.statusHistory.findMany({
-      where: { prospect: scope }, orderBy: { createdAt: "desc" }, take: 6,
+      where: { prospect: pScope }, orderBy: { createdAt: "desc" }, take: 6,
       include: { prospect: { select: { id: true, schoolName: true } }, toStage: true, changedBy: { select: { name: true } } },
     }),
   ]);
-  const won = stages.find((s) => s.isWon);
-  const wonCount = byStage.find((b) => b.stageId === won?.id)?._count ?? 0;
-  const max = Math.max(1, ...byStage.map((b) => b._count));
+  const pipeline = openOpps.reduce((a, o) => a + o.amount, 0);
+  const weighted = openOpps.reduce((a, o) => a + (o.amount * o.probability) / 100, 0);
+  const wonStage = stages.find((s) => s.isWon);
+  const wonSchools = byStage.find((b) => b.stageId === wonStage?.id)?._count ?? 0;
+  const maxStage = Math.max(1, ...byStage.map((b) => b._count));
 
+  // Team / org extras
+  const [activity, approvals, toReview, trend, byState, byChannel] = await Promise.all([
+    tier === "field" ? Promise.resolve([]) : teamActivity(
+      tier === "org" ? (await prisma.user.findMany({ where: { isActive: true, role: { in: ["SALES_EXEC", "BDM", "ASM", "RSM", "STATE_HEAD"] } }, select: { id: true } })).map((u) => u.id) : teamIds.filter((id) => id !== user.id),
+      range.start, range.end,
+    ),
+    can(user.role, "opportunities.approve")
+      ? prisma.opportunity.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { approvalStatus: "Pending", NOT: { ownerId: user.id } }] }, include: { prospect: { select: { schoolName: true } }, owner: { select: { name: true } } }, orderBy: { amount: "desc" }, take: 100 })
+      : Promise.resolve([]),
+    can(user.role, "meetings.review") ? prisma.meeting.count({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { status: "Completed", reviewedById: null, NOT: { ownerId: user.id } }] } }) : Promise.resolve(0),
+    tier === "field" ? Promise.resolve([]) : visitTrend(tier === "org" ? null : teamIds, 14),
+    tier === "org" ? prisma.prospect.groupBy({ by: ["state"], where: pScope, _count: true }) : Promise.resolve([]),
+    tier === "org" ? prisma.prospect.groupBy({ by: ["channelId"], where: pScope, _count: true }) : Promise.resolve([]),
+  ]);
+  const channels = tier === "org" ? await prisma.channel.findMany() : [];
+  const wonByState = tier === "org" && wonStage ? await prisma.prospect.groupBy({ by: ["state"], where: { AND: [pScope, { stageId: wonStage.id }] }, _count: true }) : [];
+  const wonByChannel = tier === "org" && wonStage ? await prisma.prospect.groupBy({ by: ["channelId"], where: { AND: [pScope, { stageId: wonStage.id }] }, _count: true }) : [];
+
+  const scopeLabel = tier === "org" ? "organisation-wide" : tier === "team" ? "your team" : "your work";
   return (
     <>
-      {denied && <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">You don&apos;t have access to that page.</div>}
+      {params.denied && <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">You don&apos;t have access to that page.</div>}
       <PageHeader
         title={`Hello, ${user.name.split(" ")[0]}`}
-        subtitle={`${isRole(user.role) ? ROLES[user.role] : user.role} dashboard · ${can(user.role, "prospects.viewAll") ? "organisation-wide" : isField ? "your pipeline" : "your team"}`}
-        actions={can(user.role, "prospects.create") && <Link href="/prospects/new" className="btn-primary"><Icon name="plus" /> Add New Prospect</Link>}
+        subtitle={`${isRole(user.role) ? ROLES[user.role] : user.role} dashboard · ${scopeLabel}`}
+        actions={can(user.role, "prospects.edit") && <>
+          <Link href="/visits/new" className="btn-secondary"><Icon name="map" /> Log visit</Link>
+          <Link href="/meetings/new" className="btn-secondary"><Icon name="users" /> Meeting</Link>
+          <Link href="/prospects/new" className="btn-primary"><Icon name="plus" /> Add New Prospect</Link>
+        </>}
       />
+
+      {tier !== "field" && <RangeFilter basePath="/" from={range.from} to={range.to} />}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Prospects" value={total} hint={`${newThisMonth} new this month`} href={isField ? "/prospects" : "/schools"} />
-        <StatCard label="Hot leads" value={hot} />
-        <StatCard label="Open opportunities" value={openOpps._count} hint={formatINR(openOpps._sum.estimatedPotential ?? 0)} href="/opportunities" />
-        <StatCard label="Won" value={wonCount} hint={total ? `${Math.round((wonCount / total) * 100)}% conversion` : undefined} />
-        <StatCard label="Overdue follow-ups" value={overdue} href="/followups" />
-        <StatCard label="Visits (7 days)" value={visitsWeek} href="/visits" />
+        {tier === "field" ? (
+          <>
+            <StatCard label="Visits today" value={visitsToday} hint={`${visitsRange} this month`} href="/visits" />
+            <StatCard label="Tasks due today" value={tasksDue.length} hint={overdueCount ? `${overdueCount} overdue` : "none overdue"} href="/followups" />
+            <StatCard label="My pipeline" value={formatINR(pipeline)} hint={`weighted ${formatINR(weighted)}`} href="/opportunities" />
+            <StatCard label="Won this month" value={formatINR(wonRange._sum.amount ?? 0)} hint={`${wonRange._count} deals`} />
+            <StatCard label="My prospects" value={totalProspects} hint={`${newInRange} new this month`} href="/prospects" />
+            <StatCard label="Hot leads" value={hot} href="/prospects?priority=Hot" />
+          </>
+        ) : (
+          <>
+            <StatCard label="Schools" value={totalProspects} hint={`${newInRange} new in period`} href="/schools" />
+            <StatCard label="Visits" value={visitsRange} hint={`${visitsToday} today`} href="/visits" />
+            <StatCard label="Open pipeline" value={formatINR(pipeline)} hint={`weighted ${formatINR(weighted)}`} href="/opportunities" />
+            <StatCard label="Won in period" value={formatINR(wonRange._sum.amount ?? 0)} hint={`${wonRange._count} deals`} href="/opportunities?view=won" />
+            <StatCard label="Overdue follow-ups" value={overdueCount} href="/followups?view=overdue" />
+            <StatCard label="Converted schools" value={wonSchools} hint={totalProspects ? `${Math.round((wonSchools / totalProspects) * 100)}% conversion` : undefined} />
+            {can(user.role, "opportunities.approve") && <StatCard label="Approvals pending" value={approvals.length} href="/opportunities?view=all&approval=Pending" />}
+            {can(user.role, "meetings.review") && <StatCard label="Meetings to review" value={toReview} href="/meetings?view=review" />}
+          </>
+        )}
       </div>
+
+      {tier !== "field" && (
+        <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+          <div className="xl:col-span-2">
+            <Section title={tier === "org" ? "Field team activity" : "Team activity"} actions={<Link href={`/reports?from=${range.from}&to=${range.to}`} className="text-xs font-medium text-brand-600">Full report</Link>}>
+              {activity.length ? <ActivityTable rows={activity} from={range.from} to={range.to} /> : <Empty>No team members yet.</Empty>}
+            </Section>
+          </div>
+          <Section title="Visits, last 14 days"><TrendBars data={trend} label="Visits per day over the last 14 days" /></Section>
+        </div>
+      )}
+
+      {tier === "org" && (
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Section title="State-wise">
+            <table className="min-w-full text-sm"><thead><tr><th className="th">State</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">{byState.sort((a, b) => b._count - a._count).map((s) => {
+                const w = wonByState.find((x) => x.state === s.state)?._count ?? 0;
+                return <tr key={s.state ?? "-"}><td className="td">{s.state ?? "Not set"}</td><td className="td text-right">{s._count}</td><td className="td text-right">{w}</td><td className="td text-right">{Math.round((w / s._count) * 100)}%</td></tr>;
+              })}</tbody></table>
+          </Section>
+          <Section title="Channel-wise">
+            <table className="min-w-full text-sm"><thead><tr><th className="th">Channel</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">{byChannel.sort((a, b) => b._count - a._count).map((s) => {
+                const w = wonByChannel.find((x) => x.channelId === s.channelId)?._count ?? 0;
+                return <tr key={s.channelId ?? "-"}><td className="td">{channels.find((c) => c.id === s.channelId)?.name ?? "Not set"}</td><td className="td text-right">{s._count}</td><td className="td text-right">{w}</td><td className="td text-right">{Math.round((w / s._count) * 100)}%</td></tr>;
+              })}</tbody></table>
+          </Section>
+        </div>
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -65,7 +160,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 return (
                   <li key={s.id} className="grid grid-cols-[9rem_1fr_2.5rem] items-center gap-3 text-sm sm:grid-cols-[11rem_1fr_3rem]">
                     <span className="truncate text-slate-600">{s.name}</span>
-                    <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-500" style={{ width: `${(c / max) * 100}%` }} /></div>
+                    <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-500" style={{ width: `${(c / maxStage) * 100}%` }} /></div>
                     <span className="text-right font-medium tabular-nums">{c}</span>
                   </li>
                 );
@@ -74,13 +169,37 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Section>
         </div>
         <div className="space-y-6">
-          <Section title="Upcoming follow-ups">
-            {upcoming.length === 0 ? <Empty>Nothing scheduled.</Empty> : (
+          {approvals.length > 0 && (
+            <Section title="Awaiting your approval">
               <ul className="space-y-3">
-                {upcoming.map((f) => (
+                {approvals.slice(0, 5).map((o) => (
+                  <li key={o.id} className="text-sm">
+                    <Link href={`/opportunities/${o.id}`} className="font-medium hover:text-brand-600">{o.prospect.schoolName}</Link>
+                    <div className="text-xs text-slate-500">{formatINR(o.amount)} · {o.owner.name}</div>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          <Section title={mine ? "Meetings this week" : "Meetings today"}>
+            {meetingsToday.length === 0 ? <Empty>No meetings scheduled.</Empty> : (
+              <ul className="space-y-3">
+                {meetingsToday.map((m) => (
+                  <li key={m.id} className="text-sm">
+                    <Link href={`/meetings/${m.id}`} className="font-medium hover:text-brand-600">{m.prospect.schoolName}</Link>
+                    <div className="text-xs text-slate-500">{mine ? formatDateTime(m.scheduledAt) : formatTime(m.scheduledAt)} · {m.meetingType}{!mine && ` · ${m.owner.name}`}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Section title="Follow-ups due" actions={<Link href="/followups" className="text-xs font-medium text-brand-600">All tasks</Link>}>
+            {tasksDue.length === 0 ? <Empty>Nothing due today.</Empty> : (
+              <ul className="space-y-3">
+                {tasksDue.map((f) => (
                   <li key={f.id} className="text-sm">
                     <Link href={`/prospects/${f.prospect.id}`} className="font-medium hover:text-brand-600">{f.title}</Link>
-                    <div className={`text-xs ${f.dueAt < new Date() ? "text-rose-600" : "text-slate-500"}`}>{f.prospect.schoolName} · {formatDateTime(f.dueAt)}{!isField && ` · ${f.assignedTo.name}`}</div>
+                    <div className={`text-xs ${f.dueAt < todayStart ? "text-rose-600" : "text-slate-500"}`}>{f.prospect.schoolName} · {formatDateTime(f.dueAt)}{!mine && ` · ${f.assignedTo.name}`}</div>
                   </li>
                 ))}
               </ul>

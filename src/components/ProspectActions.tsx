@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { addFollowUp, changeStatus, logVisit, reassignProspect, type SimpleState } from "@/server/prospect-actions";
-import { FOLLOWUP_TYPES } from "@/lib/constants";
+import { addFollowUp, changeStatus, reassignProspect, type SimpleState } from "@/server/prospect-actions";
+import { FOLLOWUP_TYPES, TASK_PRIORITIES } from "@/lib/constants";
 
 type Action = (prev: SimpleState | undefined, fd: FormData) => Promise<SimpleState>;
 
@@ -67,36 +67,12 @@ export function FollowUpForm({ prospectId }: { prospectId: string }) {
       <input type="hidden" name="prospectId" value={prospectId} />
       <input name="title" placeholder="What needs to happen?" className="input sm:col-span-2" required />
       <select name="type" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-      <input name="dueAt" type="datetime-local" className="input" required />
+      <select name="priority" className="input" defaultValue="Normal">{TASK_PRIORITIES.map((t) => <option key={t}>{t}</option>)}</select>
+      <input name="dueAt" type="datetime-local" className="input sm:col-span-2" required />
       <textarea name="notes" rows={2} placeholder="Notes" className="input sm:col-span-2" />
       <div className="flex items-center justify-between gap-2 sm:col-span-2">
         <Msg state={state} ok="Follow-up scheduled." />
         <button className="btn-secondary ml-auto" disabled={pending}>Schedule follow-up</button>
-      </div>
-    </form>
-  );
-}
-
-export function VisitForm({ prospects, fixedProspectId }: { prospects?: { id: string; label: string }[]; fixedProspectId?: string }) {
-  const { state, formAction, pending, ref } = useResettingAction(logVisit);
-  const today = new Date().toISOString().slice(0, 10);
-  return (
-    <form ref={ref} action={formAction} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      {fixedProspectId ? (
-        <input type="hidden" name="prospectId" value={fixedProspectId} />
-      ) : (
-        <select name="prospectId" className="input sm:col-span-2" required defaultValue="">
-          <option value="" disabled>Select school…</option>
-          {prospects?.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
-      )}
-      <input name="visitDate" type="date" defaultValue={today} className="input" required />
-      <input name="purpose" placeholder="Purpose" className="input" />
-      <input name="outcome" placeholder="Outcome" className="input sm:col-span-2" />
-      <textarea name="notes" rows={2} placeholder="Notes" className="input sm:col-span-2" />
-      <div className="flex items-center justify-between gap-2 sm:col-span-2">
-        <Msg state={state} ok="Visit logged." />
-        <button className="btn-primary ml-auto" disabled={pending}>Log visit</button>
       </div>
     </form>
   );
