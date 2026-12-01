@@ -1,0 +1,158 @@
+import Link from "next/link";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { PRIORITIES } from "@/lib/constants";
+import { STATES } from "@/lib/geo";
+import { formatDate, formatINR } from "@/lib/format";
+import { Empty, PriorityBadge, StageBadge } from "./ui";
+
+export type ListParams = Record<string, string | undefined>;
+
+const PAGE_SIZE = 50;
+
+export async function ProspectList({
+  baseWhere, params, basePath, showOwnerFilter, owners,
+}: {
+  baseWhere: Prisma.ProspectWhereInput;
+  params: ListParams;
+  basePath: string;
+  showOwnerFilter?: boolean;
+  owners?: { id: string; name: string }[];
+}) {
+  const q = params.q?.trim();
+  const where: Prisma.ProspectWhereInput = {
+    AND: [
+      baseWhere,
+      { isActive: true },
+      q ? { OR: [{ schoolName: { contains: q } }, { crmId: { contains: q } }, { city: { contains: q } }, { principalName: { contains: q } }, { phone: { contains: q } }] } : {},
+      params.stage ? { stageId: params.stage } : {},
+      params.priority ? { priority: params.priority } : {},
+      params.state ? { state: params.state } : {},
+      params.city ? { city: { contains: params.city } } : {},
+      params.owner ? { assignedToId: params.owner } : {},
+      params.programme ? { programmes: { some: { programmeId: params.programme } } } : {},
+    ],
+  };
+  const page = Math.max(1, Number(params.page) || 1);
+  const [rows, total, stages, programmes] = await Promise.all([
+    prisma.prospect.findMany({
+      where,
+      include: {
+        stage: true,
+        assignedTo: { select: { name: true } },
+        programmes: { include: { programme: { select: { name: true, code: true } } } },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: PAGE_SIZE,
+      skip: (page - 1) * PAGE_SIZE,
+    }),
+    prisma.prospect.count({ where }),
+    prisma.salesStage.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
+    prisma.programme.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
+  ]);
+
+  const qs = (extra: Record<string, string>) => {
+    const sp = new URLSearchParams();
+    for (const [k, val] of Object.entries({ ...params, ...extra })) if (val) sp.set(k, val);
+    return `${basePath}?${sp}`;
+  };
+
+  return (
+    <div className="space-y-4">
+      <form className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-7" method="get">
+        <input name="q" defaultValue={q} placeholder="Search school, CRM ID, city, phone…" className="input col-span-2 sm:col-span-3 lg:col-span-2" />
+        <select name="stage" defaultValue={params.stage ?? ""} className="input">
+          <option value="">All stages</option>
+          {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <select name="priority" defaultValue={params.priority ?? ""} className="input">
+          <option value="">All priorities</option>
+          {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+        </select>
+        <select name="programme" defaultValue={params.programme ?? ""} className="input">
+          <option value="">All programmes</option>
+          {programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <select name="state" defaultValue={params.state ?? ""} className="input">
+          <option value="">All states</option>
+          {STATES.map((s) => <option key={s}>{s}</option>)}
+        </select>
+        {showOwnerFilter && owners ? (
+          <select name="owner" defaultValue={params.owner ?? ""} className="input">
+            <option value="">All salespeople</option>
+            {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        ) : (
+          <input name="city" defaultValue={params.city} placeholder="City" className="input" />
+        )}
+        <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-7 lg:justify-end">
+          <Link href={basePath} className="btn-ghost">Clear</Link>
+          <button className="btn-secondary">Apply filters</button>
+        </div>
+      </form>
+
+      <div className="text-xs text-slate-500">{total} prospect{total === 1 ? "" : "s"}</div>
+
+      {rows.length === 0 ? (
+        <div className="card"><Empty>No prospects match these filters.</Empty></div>
+      ) : (
+        <>
+          {/* Mobile cards */}
+          <ul className="space-y-2 md:hidden">
+            {rows.map((p) => (
+              <li key={p.id}>
+                <Link href={`/prospects/${p.id}`} className="card block p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-medium text-slate-900">{p.schoolName}</div>
+                    <PriorityBadge priority={p.priority} />
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500">{p.crmId} · {[p.city, p.state].filter(Boolean).join(", ")}</div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <StageBadge name={p.stage.name} color={p.stage.color} />
+                    <span className="text-xs text-slate-500">{p.assignedTo?.name ?? "Unassigned"}</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {/* Desktop table */}
+          <div className="card hidden overflow-x-auto md:block">
+            <table className="min-w-full divide-y divide-slate-100">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="th">School</th><th className="th">Location</th><th className="th">Stage</th>
+                  <th className="th">Priority</th><th className="th">Programmes</th><th className="th">Owner</th>
+                  <th className="th text-right">Potential</th><th className="th">Updated</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((p) => (
+                  <tr key={p.id} className="hover:bg-slate-50">
+                    <td className="td">
+                      <Link href={`/prospects/${p.id}`} className="font-medium text-slate-900 hover:text-brand-600">{p.schoolName}</Link>
+                      <div className="text-xs text-slate-500">{p.crmId}{p.category ? ` · ${p.category}` : ""}</div>
+                    </td>
+                    <td className="td">{[p.city, p.district !== p.city ? p.district : null].filter(Boolean).join(", ")}<div className="text-xs text-slate-500">{p.state}</div></td>
+                    <td className="td"><StageBadge name={p.stage.name} color={p.stage.color} /></td>
+                    <td className="td"><PriorityBadge priority={p.priority} /></td>
+                    <td className="td max-w-[14rem] text-xs">{p.programmes.map((x) => x.programme.code ?? x.programme.name).join(", ")}</td>
+                    <td className="td">{p.assignedTo?.name ?? <span className="text-slate-400">Unassigned</span>}</td>
+                    <td className="td text-right">{formatINR(p.estimatedPotential)}</td>
+                    <td className="td text-xs text-slate-500">{formatDate(p.updatedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {total > PAGE_SIZE && (
+            <div className="flex justify-between text-sm">
+              {page > 1 ? <Link className="btn-secondary" href={qs({ page: String(page - 1) })}>Previous</Link> : <span />}
+              <span className="self-center text-slate-500">Page {page} of {Math.ceil(total / PAGE_SIZE)}</span>
+              {page * PAGE_SIZE < total ? <Link className="btn-secondary" href={qs({ page: String(page + 1) })}>Next</Link> : <span />}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
