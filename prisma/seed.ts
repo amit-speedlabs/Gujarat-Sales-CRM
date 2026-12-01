@@ -25,9 +25,27 @@ async function main() {
   for (const [i, p] of DEFAULT_PROGRAMMES.entries())
     await prisma.programme.upsert({ where: { name: p.name }, update: {}, create: { name: p.name, code: p.code, order: i } });
 
-  if (process.env.SEED_DEMO === "false") return;
   if (await prisma.user.count()) {
-    console.log("Users already exist; skipping demo data.");
+    console.log("Users already exist; master data checked, nothing else to seed.");
+    return;
+  }
+
+  // Production: create the first administrator from environment variables.
+  if (process.env.SEED_DEMO !== "true") {
+    const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const password = process.env.ADMIN_PASSWORD;
+    if (!email || !password) {
+      console.warn("No users yet. Set ADMIN_EMAIL and ADMIN_PASSWORD and redeploy to create the first admin.");
+      return;
+    }
+    if (password.length < 8) throw new Error("ADMIN_PASSWORD must be at least 8 characters.");
+    await prisma.user.create({
+      data: {
+        name: process.env.ADMIN_NAME?.trim() || "CRM Admin", email, role: "SUPER_ADMIN",
+        passwordHash: await bcrypt.hash(password, 10), mustChangePassword: true,
+      },
+    });
+    console.log(`Created first admin ${email}. They will be asked to change the password at first sign-in.`);
     return;
   }
 

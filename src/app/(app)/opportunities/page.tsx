@@ -26,7 +26,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       params.owner ? { ownerId: params.owner } : {},
       params.approval ? { approvalStatus: params.approval } : {},
       params.programme ? { lines: { some: { programmeId: params.programme } } } : {},
-      params.q ? { OR: [{ name: { contains: params.q } }, { oppId: { contains: params.q } }, { prospect: { schoolName: { contains: params.q } } }] } : {},
+      params.q ? { OR: [{ name: { contains: params.q, mode: "insensitive" } }, { oppId: { contains: params.q, mode: "insensitive" } }, { prospect: { schoolName: { contains: params.q, mode: "insensitive" } } }] } : {},
     ],
   };
   const fyStart = new Date(new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1, 3, 1);

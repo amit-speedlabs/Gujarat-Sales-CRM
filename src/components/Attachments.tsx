@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { compressFormImages } from "@/lib/client-image";
 import { uploadAttachments } from "@/server/visit-actions";
 
 type File = { id: string; fileName: string; mimeType: string; size: number; caption: string | null; createdAt: Date | string; uploadedBy: { name: string } };
@@ -37,14 +38,22 @@ export function AttachmentGallery({ files }: { files: File[] }) {
 
 export function UploadForm({ prospectId }: { prospectId: string }) {
   const [state, action, pending] = useActionState(uploadAttachments, undefined);
+  const [, start] = useTransition();
+  const [preparing, setPreparing] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
   return (
-    <form ref={ref} action={action} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <form ref={ref} onSubmit={async (e) => {
+      e.preventDefault();
+      setPreparing(true);
+      const fd = await compressFormImages(new FormData(e.currentTarget));
+      setPreparing(false);
+      start(() => action(fd));
+    }} className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <input type="hidden" name="prospectId" value={prospectId} />
       <input type="file" name="files" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" className="text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm" />
       <input name="caption" placeholder="Caption (optional)" className="input sm:max-w-[12rem]" />
-      <button className="btn-secondary" disabled={pending}>{pending ? "Uploading…" : "Upload"}</button>
+      <button className="btn-secondary" disabled={pending || preparing}>{pending || preparing ? "Uploading…" : "Upload"}</button>
       {state?.error && <span className="text-xs text-rose-600">{state.error}</span>}
     </form>
   );

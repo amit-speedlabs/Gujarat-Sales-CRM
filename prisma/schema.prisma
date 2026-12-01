@@ -1,12 +1,14 @@
-// SQLite for local development. Switch provider to "postgresql" for production;
-// string-typed enums keep the schema portable.
 generator client {
   provider = "prisma-client-js"
 }
 
+// PostgreSQL everywhere (local Docker/Postgres, Neon in production).
+// DATABASE_URL is the pooled connection used by the app; DATABASE_URL_UNPOOLED is the
+// direct connection used for migrations (Neon's Vercel integration sets both).
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model User {
@@ -22,6 +24,7 @@ model User {
   // Comma-separated states this user covers (State Head / RSM regional scope)
   states       String   @default("")
   isActive     Boolean  @default(true)
+  mustChangePassword Boolean @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -323,11 +326,18 @@ model Attachment {
   fileName     String
   mimeType     String
   size         Int
-  storageKey   String    @unique
   caption      String?
   createdAt    DateTime  @default(now())
+  blob         AttachmentData?
 
   @@index([prospectId])
+}
+
+// File bytes live in their own table so listing attachments never loads them.
+model AttachmentData {
+  attachmentId String     @id
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  data         Bytes
 }
 
 model Setting {

@@ -34,7 +34,7 @@ export default async function MergePage({
   const detected = await checkDuplicates(primary, primary.id);
   const searched = q
     ? await prisma.prospect.findMany({
-        where: { isActive: true, NOT: { id }, OR: [{ crmId: { contains: q } }, { schoolName: { contains: q } }] },
+        where: { isActive: true, NOT: { id }, OR: [{ crmId: { contains: q, mode: "insensitive" } }, { schoolName: { contains: q, mode: "insensitive" } }] },
         take: 10, include: { stage: true },
       })
     : [];

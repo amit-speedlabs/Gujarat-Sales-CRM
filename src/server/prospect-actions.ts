@@ -36,7 +36,7 @@ export async function checkDuplicates(input: DuplicateInput, excludeId?: string)
   const or: Prisma.ProspectWhereInput[] = [];
   if (firstToken.length >= 3) or.push({ nameKey: { contains: firstToken } });
   if (phoneKey(input.phone)) or.push({ phoneKey: phoneKey(input.phone) });
-  if (input.email) or.push({ email: input.email.trim() });
+  if (input.email) or.push({ email: { equals: input.email.trim(), mode: "insensitive" } });
   if (input.affiliationNo) or.push({ affiliationNo: input.affiliationNo.trim() });
   if (input.pinCode) or.push({ pinCode: input.pinCode.trim() });
   if (!or.length) return [];

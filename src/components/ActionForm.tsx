@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { compressFormImages } from "@/lib/client-image";
 
 export type ActionState = { error?: string; ok?: boolean; message?: string };
 type Action = (prev: ActionState | undefined, fd: FormData) => Promise<ActionState>;
@@ -19,15 +20,18 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(action, undefined);
   const [, startTransition] = useTransition();
   const ref = useRef<HTMLFormElement>(null);
+  const [preparing, setPreparing] = useState(false);
   useEffect(() => { if (state?.ok && resetOnSuccess) ref.current?.reset(); }, [state, resetOnSuccess]);
   return (
     <form
       ref={ref}
       className={className}
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (confirm && !window.confirm(confirm)) return;
-        const fd = new FormData(e.currentTarget);
+        setPreparing(true);
+        const fd = await compressFormImages(new FormData(e.currentTarget));
+        setPreparing(false);
         startTransition(() => formAction(fd));
       }}
     >
@@ -35,7 +39,7 @@ export function ActionForm({
       {state?.error && <p className="text-sm text-rose-600">{state.error}</p>}
       {state?.ok && (state.message || successMessage) && <p className="text-sm text-emerald-700">{state.message ?? successMessage}</p>}
       <div className="flex justify-end">
-        <button className={submitClassName} disabled={pending}>{pending ? pendingLabel : submitLabel}</button>
+        <button className={submitClassName} disabled={pending || preparing}>{pending || preparing ? pendingLabel : submitLabel}</button>
       </div>
     </form>
   );

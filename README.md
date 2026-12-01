@@ -2,18 +2,22 @@
 
 A web-based B2B CRM for institutional school sales: prospects, visits, follow-ups, pipeline and team reporting, with role-based access for everyone from Sales Executives to Founders. Responsive on desktop, tablet and mobile.
 
-**Stack:** Next.js 15 (App Router, server actions) · TypeScript · Prisma · SQLite for local development (switch the datasource to PostgreSQL for production) · Tailwind CSS · Vitest.
+**Stack:** Next.js 15 (App Router, server actions) · TypeScript · Prisma · PostgreSQL · Tailwind CSS · Vitest.
+
+**Going live:** see [docs/DEPLOY.md](docs/DEPLOY.md) (Railway, or Vercel + Neon).
 
 ## Getting started
 
+You need a PostgreSQL database (local install, Docker `docker run -p 5432:5432 -e POSTGRES_PASSWORD=crm postgres:16`, or a free Neon branch).
+
 ```bash
-cp .env.example .env          # set AUTH_SECRET to a long random string
+cp .env.example .env          # set DATABASE_URL, DATABASE_URL_UNPOOLED and AUTH_SECRET
 npm install
-npm run setup                 # creates the database and seeds master data + demo users
+npm run setup                 # runs migrations and seeds master data + demo users
 npm run dev                   # http://localhost:3000
 ```
 
-Demo users (password `Demo@123`; set `SEED_DEMO=false` to seed master data only):
+Demo users (password `Demo@123`, local only; production gets a single admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
 
 | Email | Role | Reports to |
 |---|---|---|
@@ -25,7 +29,7 @@ Demo users (password `Demo@123`; set `SEED_DEMO=false` to seed master data only)
 | exec1@crm.local, exec2@crm.local | Sales Executive | ASM Ahmedabad |
 | exec3@crm.local | Sales Executive | ASM Surat |
 
-Other scripts: `npm test` (unit tests), `npm run typecheck`, `npm run build`, `npm run db:reset` (wipes the local database).
+Other scripts: `npm test` (unit tests), `npm run typecheck`, `npm run build`, `npm run db:migrate` (create a migration after editing the schema), `npm run db:reset` (wipes the local database and reloads demo data).
 
 ## Access model
 
@@ -56,6 +60,6 @@ Roles and permissions live in `src/lib/roles.ts`; data scope lives in `src/lib/s
 | Import / Export | CSV exports for schools, opportunities, visits, meetings, follow-ups and team activity (scoped and audited). CSV import of schools with a template, header auto-mapping, preview, duplicate skipping and per-row errors |
 | Settings | Stages, lead sources, channels, programmes, approval threshold, audit log |
 
-Uploads are stored on local disk under `storage/uploads` (set `UPLOAD_DIR` to a persistent volume, or replace `src/server/storage.ts` with S3/GCS for production).
+Uploads (photos, documents) are stored in Postgres; photos are resized in the browser before upload. Every user can change their password under **My account** (click your name in the sidebar); passwords set by an admin must be changed at first sign-in.
 
 Geography for the cascading dropdowns is in `src/lib/geo.ts` (all 33 Gujarat districts plus neighbouring states).

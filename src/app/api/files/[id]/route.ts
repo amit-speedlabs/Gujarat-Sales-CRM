@@ -12,8 +12,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const teamIds = await getTeamIds(user.id);
   if (!file || !canViewProspect({ id: user.id, role: user.role, states: user.states }, teamIds, file.prospect))
     return NextResponse.json({ error: "Not found" }, { status: 404 });
-  try {
-    const body = await readUpload(file.storageKey);
+  const body = await readUpload(file.id);
+  if (!body) return NextResponse.json({ error: "File missing" }, { status: 404 });
+  {
     const inline = file.mimeType.startsWith("image/") || file.mimeType === "application/pdf";
     return new NextResponse(new Uint8Array(body), {
       headers: {
@@ -23,7 +24,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
-    return NextResponse.json({ error: "File missing" }, { status: 404 });
   }
 }

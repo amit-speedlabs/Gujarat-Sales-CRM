@@ -9,7 +9,10 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
   if (userId && isLogin) return NextResponse.redirect(new URL("/", req.url));
-  return NextResponse.next();
+  // Let server layouts know the current path (used for the forced password change).
+  const headers = new Headers(req.headers);
+  headers.set("x-pathname", req.nextUrl.pathname);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {

@@ -39,7 +39,7 @@ export function AppShell({
         ))}
       </nav>
       <div className="border-t border-white/10 p-4">
-        <div className="truncate text-sm font-medium text-white">{userName}</div>
+        <Link href="/account" onClick={() => setOpen(false)} className="block truncate text-sm font-medium text-white hover:underline">{userName}</Link>
         <div className="truncate text-xs text-slate-400">{roleLabel}</div>
         <form action={logout}>
           <button className="mt-3 flex items-center gap-2 text-xs text-slate-300 hover:text-white">

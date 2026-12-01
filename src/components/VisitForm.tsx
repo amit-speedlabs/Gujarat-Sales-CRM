@@ -5,6 +5,7 @@ import { useActionState, useState, useTransition } from "react";
 import { createVisit } from "@/server/visit-actions";
 import { FOLLOWUP_TYPES, VISIT_OUTCOMES, VISIT_TYPES } from "@/lib/constants";
 import { Icon } from "./Icon";
+import { compressFormImages } from "@/lib/client-image";
 
 type Opt = { id: string; label: string };
 
@@ -21,6 +22,7 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
   const [locating, setLocating] = useState(false);
   const [previews, setPreviews] = useState<string[]>([]);
   const [changeStage, setChangeStage] = useState(false);
+  const [preparing, setPreparing] = useState(false);
 
   const checkIn = () => {
     if (!navigator.geolocation) return setGeoError("This device does not support location.");
@@ -42,9 +44,14 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
   return (
     <form
       className="space-y-5"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        const fd = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        const photos = (form.elements.namedItem("photos") as HTMLInputElement).files;
+        if (photos && photos.length > 6) return setGeoError("Attach at most 6 photos per visit.");
+        setPreparing(true);
+        const fd = await compressFormImages(new FormData(form));
+        setPreparing(false);
         startTransition(() => action(fd));
       }}
     >
@@ -145,7 +152,7 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
           <span className="label">Photos</span>
           <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600 hover:border-brand-400">
             <Icon name="upload" className="h-5 w-5" />
-            Take or attach photos (up to 10 MB each)
+            Take or attach photos (up to 6; resized automatically)
             <input type="file" name="photos" accept="image/*" capture="environment" multiple className="sr-only"
               onChange={(e) => setPreviews(Array.from(e.target.files ?? []).map((f) => URL.createObjectURL(f)))} />
           </label>
@@ -174,7 +181,7 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
 
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         <Link href="/visits" className="btn-secondary">Cancel</Link>
-        <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save visit"}</button>
+        <button className="btn-primary" disabled={pending || preparing}>{preparing ? "Preparing photos…" : pending ? "Saving…" : "Save visit"}</button>
       </div>
     </form>
   );

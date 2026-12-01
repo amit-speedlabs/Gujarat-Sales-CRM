@@ -14,6 +14,7 @@ export type CurrentUser = {
   role: string;
   managerId: string | null;
   states: string[];
+  mustChangePassword: boolean;
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -29,6 +30,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     role: user.role,
     managerId: user.managerId,
     states: user.states ? user.states.split(",").filter(Boolean) : [],
+    mustChangePassword: user.mustChangePassword,
   };
 });
 

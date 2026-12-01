@@ -5,6 +5,3 @@ out
 next-env.d.ts
 .env
 .env.local
-prisma/*.db
-prisma/*.db-journal
-storage
