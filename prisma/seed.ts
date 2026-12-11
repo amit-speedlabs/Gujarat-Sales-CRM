@@ -6,6 +6,7 @@ import {
 import { normaliseName, phoneKey } from "../src/lib/duplicates";
 import { nextCrmId, nextOppId } from "../src/server/crm-id";
 import { stageProbability } from "../src/lib/opportunity";
+import { seedDemoData } from "./demo-data";
 
 const prisma = new PrismaClient();
 const DEMO_PASSWORD = "Demo@123";
@@ -148,6 +149,8 @@ async function main() {
       });
     });
   }
+
+  await seedDemoData(prisma, { asmA, asmS, teamA: [ex1, ex2], teamS: [ex3] });
 
   console.log(`Seeded demo users (password: ${DEMO_PASSWORD}); admin is ${admin.email}`);
 }

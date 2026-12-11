@@ -19,7 +19,7 @@ export default async function EditProspectPage({ params }: { params: Promise<{ i
         initial={{
           ...prospect,
           programmeIds: prospect.programmes.map((p) => p.programmeId),
-          contacts: prospect.contacts.map((c) => ({ name: c.name, designation: c.designation ?? "", phone: c.phone ?? "", email: c.email ?? "" })),
+          contacts: prospect.contacts.map((c) => ({ name: c.name, designation: c.designation ?? "", department: c.department ?? "", phone: c.phone ?? "", email: c.email ?? "", isDecisionMaker: c.isDecisionMaker })),
         }}
         sources={master.sources} channels={master.channels} programmes={master.programmes}
         users={users} managers={managers} canAssign={can(user.role, "prospects.assign")} currentUserId={user.id}

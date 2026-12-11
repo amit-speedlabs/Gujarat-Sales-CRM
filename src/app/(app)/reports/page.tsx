@@ -10,6 +10,12 @@ import { activityScopeWhere, prospectScopeWhere } from "@/lib/scope";
 import { OPP_STAGES } from "@/lib/opportunity";
 import { formatINR, resolveRange } from "@/lib/format";
 import { teamActivity } from "@/server/metrics";
+import { BarList, ColumnChart, Funnel, Kpi, SplitBar } from "@/components/Charts";
+import { OverviewTab } from "@/components/reports/Overview";
+import { SegmentsTab } from "@/components/reports/Segments";
+import { QualityTab } from "@/components/reports/Quality";
+import { compactINR, type ReportContext } from "@/components/reports/context";
+import { bucketByMonth, dealStats, followUpDiscipline, funnelReach, lastMonths, pct, stageDurations } from "@/lib/analytics";
 
 type Row = { label: string; total: number; won: number; potential: number };
 
@@ -68,14 +74,21 @@ const tally = (vals: (string | null)[]) => {
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string; from?: string; to?: string }> }) {
   await requirePermission("reports.view");
   const params = await searchParams;
-  const tab = params.tab ?? "activity";
+  const tab = params.tab ?? "overview";
   const range = resolveRange(params, "month");
   const { user, scopeUser, teamIds } = await getScope();
   const dl = (entity: string) => `/api/export/${entity}?from=${range.from}&to=${range.to}`;
   const canExport = can(user.role, "data.export");
-  const tabs = [["activity", "Team activity"], ["pipeline", "Schools & conversion"], ["opportunities", "Opportunities & revenue"], ["visits", "Visits & meetings"]];
+  const tabs = [
+    ["overview", "Overview"], ["activity", "Team activity"], ["pipeline", "Funnel & conversion"], ["segments", "School segments"],
+    ["opportunities", "Opportunities & revenue"], ["visits", "Visits & follow-ups"], ["quality", "Data quality"],
+  ];
+  const ctx: ReportContext = { scopeUser, teamIds, range, canExport, dl };
 
   let body: React.ReactNode = null;
+  if (tab === "overview") body = <OverviewTab ctx={ctx} />;
+  if (tab === "segments") body = <SegmentsTab ctx={ctx} />;
+  if (tab === "quality") body = <QualityTab ctx={ctx} />;
   if (tab === "activity") {
     const ids = can(user.role, "prospects.viewAll")
       ? (await prisma.user.findMany({ where: { isActive: true }, select: { id: true } })).map((u) => u.id)
@@ -88,36 +101,58 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const prospects = await prisma.prospect.findMany({
       where: { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] },
       select: {
-        state: true, city: true, createdAt: true, estimatedPotential: true, stage: { select: { name: true, isWon: true, order: true } },
+        id: true, schoolName: true, stageId: true, stageChangedAt: true,
+        state: true, city: true, district: true, createdAt: true, estimatedPotential: true, stage: { select: { name: true, isWon: true, isClosed: true, order: true } },
         assignedTo: { select: { name: true } }, leadSource: { select: { name: true } }, channel: { select: { name: true } },
         programmes: { select: { programme: { select: { name: true } } } },
       },
     });
     const created = prospects.filter((p) => p.createdAt >= range.start && p.createdAt <= range.end).length;
     const g = (k: (p: (typeof prospects)[number]) => string[]) => group(prospects, k, (p) => p.stage.isWon, (p) => p.estimatedPotential ?? 0);
-    const stages = await prisma.salesStage.findMany({ where: { isActive: true }, orderBy: { order: "asc" } });
-    const reached = (order: number) => prospects.filter((p) => p.stage.order >= order && !["Lost", "Not Interested", "On Hold"].includes(p.stage.name)).length;
+    const [stages, history] = await Promise.all([
+      prisma.salesStage.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
+      prisma.statusHistory.findMany({ where: { prospect: { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] } }, select: { prospectId: true, fromStageId: true, toStageId: true, createdAt: true } }),
+    ]);
+    const funnelStages = stages.filter((s) => !["Lost", "Not Interested", "On Hold"].includes(s.name));
+    const reach = funnelReach(history, prospects, funnelStages);
+    const durations = stageDurations(history);
+    const outcomes = ["Won / Converted", "Lost", "Not Interested", "On Hold"].map((n) => ({ n, c: prospects.filter((p) => p.stage.name === n).length }));
+    const stuck = prospects.filter((p) => !p.stage.isClosed && p.stage.name !== "New Prospect" && Date.now() - p.stageChangedAt.getTime() > 30 * 864e5)
+      .sort((a, b) => a.stageChangedAt.getTime() - b.stageChangedAt.getTime());
     body = (
       <>
         <p className="mb-4 text-sm text-slate-600">{prospects.length} schools in scope (current snapshot). {created} added between {range.from} and {range.to}.
           {canExport && <> <a href={dl("prospects")} className="font-medium text-brand-600">Download schools CSV</a></>}</p>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <Section title="Conversion funnel (schools at or beyond each stage)">
-            <ul className="space-y-2">
-              {stages.filter((s) => !["Lost", "Not Interested", "On Hold"].includes(s.name)).map((s) => {
-                const n = reached(s.order);
-                return (
-                  <li key={s.id} className="grid grid-cols-[10rem_1fr_3rem] items-center gap-3 text-sm">
-                    <span className="truncate text-slate-600">{s.name}</span>
-                    <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-500" style={{ width: `${prospects.length ? (n / prospects.length) * 100 : 0}%` }} /></div>
-                    <span className="text-right tabular-nums">{n}</span>
-                  </li>
-                );
-              })}
+          <div className="xl:col-span-2">
+            <Section title="Conversion funnel (furthest stage each school has reached)">
+              <Funnel rows={funnelStages.map((s, i) => ({ label: s.name, reached: reach[i].reached, ofTotal: reach[i].ofTotal, fromPrev: reach[i].fromPrev, avgDays: s.isWon ? null : durations.get(s.id)?.avgDays ?? null }))} />
+              <p className="mt-2 text-xs text-slate-500">Step conversion below 50% is highlighted. Average days counts completed stays only. Schools now Lost or On Hold still count for the stages they reached.</p>
+            </Section>
+          </div>
+          <Section title="Where schools ended up">
+            <SplitBar parts={[
+              { label: "Won", value: outcomes[0].c, className: "bg-emerald-500" },
+              { label: "Lost", value: outcomes[1].c, className: "bg-rose-400" },
+              { label: "Not interested", value: outcomes[2].c, className: "bg-slate-400" },
+              { label: "On hold", value: outcomes[3].c, className: "bg-amber-400" },
+            ]} />
+            <p className="mt-3 text-xs text-slate-500">{prospects.length - outcomes.reduce((a, o) => a + o.c, 0)} schools are still in progress.</p>
+          </Section>
+          <Section title={`Stuck for 30+ days in the same stage (${stuck.length})`}>
+            <ul className="divide-y divide-slate-100">
+              {stuck.length === 0 && <li className="py-6 text-center text-sm text-slate-400">No stuck schools</li>}
+              {stuck.slice(0, 8).map((p) => (
+                <li key={p.id} className="flex justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0"><Link href={`/prospects/${p.id}`} className="font-medium hover:text-brand-600">{p.schoolName}</Link><div className="truncate text-xs text-slate-500">{p.stage.name} · {p.assignedTo?.name ?? "Unassigned"}</div></div>
+                  <span className="shrink-0 tabular-nums text-xs text-slate-500">{Math.floor((Date.now() - p.stageChangedAt.getTime()) / 864e5)} days</span>
+                </li>
+              ))}
             </ul>
           </Section>
           <Section title="By salesperson"><GroupTable first="Salesperson" rows={g((p) => [p.assignedTo?.name ?? "Unassigned"])} /></Section>
           <Section title="By state"><GroupTable first="State" rows={g((p) => [p.state ?? "Not set"])} /></Section>
+          <Section title="By district"><GroupTable first="District" rows={g((p) => [p.district ?? "Not set"])} /></Section>
           <Section title="By city"><GroupTable first="City" rows={g((p) => [p.city ?? "Not set"])} /></Section>
           <Section title="By lead source"><GroupTable first="Lead source" rows={g((p) => [p.leadSource?.name ?? "Not set"])} /></Section>
           <Section title="By channel"><GroupTable first="Channel" rows={g((p) => [p.channel?.name ?? "Not set"])} /></Section>
@@ -130,7 +165,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (tab === "opportunities") {
     const opps = await prisma.opportunity.findMany({
       where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { OR: [{ createdAt: { gte: range.start, lte: range.end } }, { closedAt: { gte: range.start, lte: range.end } }, { stage: { notIn: ["Won", "Lost"] } }] }] },
-      include: { owner: { select: { name: true } }, prospect: { select: { state: true } }, lines: { include: { programme: { select: { name: true } } } } },
+      include: { owner: { select: { name: true } }, prospect: { select: { state: true, category: true } }, lines: { include: { programme: { select: { name: true } } } } },
     });
     const wonIn = opps.filter((o) => o.stage === "Won" && o.closedAt && o.closedAt >= range.start && o.closedAt <= range.end);
     const lostIn = opps.filter((o) => o.stage === "Lost" && o.closedAt && o.closedAt >= range.start && o.closedAt <= range.end);
@@ -139,8 +174,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       const r = progRows.get(l.programme.name) ?? { label: l.programme.name, total: 0, won: 0, potential: 0 };
       r.total++; if (o.stage === "Won") r.won++; r.potential += l.amount; progRows.set(l.programme.name, r);
     }
+    const deals = dealStats([...wonIn, ...lostIn]);
     body = (
       <>
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Won (period)" value={compactINR(deals.wonValue)} hint={`${deals.won} deals`} />
+          <Kpi label="Win rate" value={deals.winRate == null ? "—" : `${deals.winRate}%`} hint={`${deals.won} won · ${deals.lost} lost`} />
+          <Kpi label="Average deal" value={deals.avgDeal ? compactINR(deals.avgDeal) : "—"} />
+          <Kpi label="Average cycle" value={deals.avgCycleDays == null ? "—" : `${Math.round(deals.avgCycleDays)} days`} hint="created → won" />
+        </div>
         <p className="mb-4 text-sm text-slate-600">Open deals plus deals created or closed in the period. Won {formatINR(wonIn.reduce((a, o) => a + o.amount, 0))} ({wonIn.length}) and lost {lostIn.length} between {range.from} and {range.to}.
           {canExport && <> <a href={dl("opportunities")} className="font-medium text-brand-600">Download CSV</a></>}</p>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -149,26 +191,60 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Section title="By owner"><GroupTable first="Owner" valueLabel="Value" rows={group(opps, (o) => [o.owner.name], (o) => o.stage === "Won", (o) => o.amount)} /></Section>
           <Section title="By state"><GroupTable first="State" valueLabel="Value" rows={group(opps, (o) => [o.prospect.state ?? "Not set"], (o) => o.stage === "Won", (o) => o.amount)} /></Section>
           <Section title="Lost reasons (period)"><CountTable first="Reason" rows={tally(lostIn.map((o) => o.lostReason))} /></Section>
+          <Section title="By board"><GroupTable first="Board" valueLabel="Value" rows={group(opps, (o) => [o.prospect.category ?? "Not set"], (o) => o.stage === "Won", (o) => o.amount)} /></Section>
         </div>
       </>
     );
   }
 
   if (tab === "visits") {
-    const [visits, meetings] = await Promise.all([
-      prisma.visit.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "userId"), { visitDate: { gte: range.start, lte: range.end } }] }, select: { visitType: true, outcome: true, checkInLat: true, prospect: { select: { city: true } } } }),
+    const months = lastMonths(6);
+    const trendStart = new Date(`${months[0]}-01T00:00:00+05:30`);
+    const visitScope = activityScopeWhere(scopeUser, teamIds, "userId");
+    const [visits, trendVisits, meetings, tasks] = await Promise.all([
+      prisma.visit.findMany({ where: { AND: [visitScope, { visitDate: { gte: range.start, lte: range.end } }] }, select: { visitType: true, outcome: true, checkInLat: true, prospectId: true, user: { select: { name: true } }, prospect: { select: { city: true, district: true } } } }),
+      prisma.visit.findMany({ where: { AND: [visitScope, { visitDate: { gte: trendStart } }] }, select: { visitDate: true } }),
       prisma.meeting.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { scheduledAt: { gte: range.start, lte: range.end } }] }, select: { meetingType: true, status: true, outcome: true, mode: true } }),
+      prisma.followUp.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "assignedToId"), { dueAt: { gte: range.start, lte: range.end } }] }, select: { status: true, dueAt: true, completedAt: true, assignedTo: { select: { name: true } } } }),
     ]);
+    const gps = visits.filter((v) => v.checkInLat != null).length;
+    const fu = followUpDiscipline(tasks);
+    const byPerson = new Map<string, typeof tasks>();
+    for (const t of tasks) byPerson.set(t.assignedTo.name, [...(byPerson.get(t.assignedTo.name) ?? []), t]);
+    const visitsByUser = tally(visits.map((v) => v.user.name));
     body = (
       <>
-        <p className="mb-4 text-sm text-slate-600">{visits.length} visits ({visits.filter((v) => v.checkInLat != null).length} GPS-verified) and {meetings.length} meetings between {range.from} and {range.to}.
+        <p className="mb-4 text-sm text-slate-600">{visits.length} visits ({gps} GPS-verified) to {new Set(visits.map((v) => v.prospectId)).size} schools, {meetings.length} meetings and {tasks.length} follow-ups due between {range.from} and {range.to}.
           {canExport && <> <a href={dl("visits")} className="font-medium text-brand-600">Visits CSV</a> · <a href={dl("meetings")} className="font-medium text-brand-600">Meetings CSV</a> · <a href={dl("followups")} className="font-medium text-brand-600">Follow-ups CSV</a></>}</p>
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Visits" value={visits.length} hint={`${pct(gps, visits.length) ?? 0}% GPS-verified`} />
+          <Kpi label="Meetings held" value={meetings.filter((m) => m.status === "Completed").length} hint={`${meetings.filter((m) => m.status === "Cancelled").length} cancelled`} />
+          <Kpi label="Follow-ups on time" value={fu.onTimeRate == null ? "—" : `${fu.onTimeRate}%`} hint={`${fu.onTime} of ${fu.onTime + fu.late + fu.overdue} due`} />
+          <Kpi label="Overdue follow-ups" value={fu.overdue} hint="due in period, still open" />
+        </div>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <Section title="Visits · last 6 months"><ColumnChart points={bucketByMonth(trendVisits, (v) => v.visitDate, months)} /></Section>
+          <Section title="Follow-up discipline (due in period)">
+            <SplitBar parts={[
+              { label: "On time", value: fu.onTime, className: "bg-emerald-500" },
+              { label: "Done late", value: fu.late, className: "bg-amber-400" },
+              { label: "Overdue", value: fu.overdue, className: "bg-rose-400" },
+              { label: "Upcoming", value: fu.upcoming, className: "bg-slate-300" },
+            ]} />
+            <table className="mt-4 min-w-full text-sm">
+              <thead><tr><th className="th">Salesperson</th><th className="th text-right">Due</th><th className="th text-right">On time</th><th className="th text-right">Overdue</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {[...byPerson.entries()].map(([name, rows]) => { const d = followUpDiscipline(rows); return (
+                  <tr key={name}><td className="td">{name}</td><td className="td text-right tabular-nums">{d.onTime + d.late + d.overdue}</td><td className="td text-right tabular-nums">{d.onTimeRate == null ? "—" : `${d.onTimeRate}%`}</td><td className={`td text-right tabular-nums ${d.overdue ? "text-rose-700" : ""}`}>{d.overdue}</td></tr>
+                ); })}
+              </tbody>
+            </table>
+          </Section>
+          <Section title="Visits by salesperson"><BarList empty="No visits in this period" rows={visitsByUser.map(([label, value]) => ({ label, value }))} /></Section>
+          <Section title="Visits by district"><BarList empty="No visits in this period" rows={tally(visits.map((v) => v.prospect.district)).slice(0, 12).map(([label, value]) => ({ label, value }))} /></Section>
           <Section title="Visits by outcome"><CountTable first="Outcome" rows={tally(visits.map((v) => v.outcome))} /></Section>
           <Section title="Visits by type"><CountTable first="Type" rows={tally(visits.map((v) => v.visitType))} /></Section>
-          <Section title="Visits by city"><CountTable first="City" rows={tally(visits.map((v) => v.prospect.city))} /></Section>
           <Section title="Meetings by status"><CountTable first="Status" rows={tally(meetings.map((m) => m.status))} /></Section>
-          <Section title="Meetings by type"><CountTable first="Type" rows={tally(meetings.map((m) => m.meetingType))} /></Section>
           <Section title="Meeting outcomes"><CountTable first="Outcome" rows={tally(meetings.filter((m) => m.status === "Completed").map((m) => m.outcome))} /></Section>
         </div>
       </>

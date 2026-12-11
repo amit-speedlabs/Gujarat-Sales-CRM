@@ -1,5 +1,6 @@
 "use server";
 
+import { normaliseBoard, parseMapsCoordinates } from "@/lib/school-profile";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { parseCsv } from "@/lib/csv";
 import { mapHeaders, type ImportField } from "@/lib/import-map";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateCandidate } from "@/lib/duplicates";
-import { GRADES, PRIORITIES, SCHOOL_CATEGORIES, SCHOOL_TYPES } from "@/lib/constants";
+import { GRADES, PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
 import { nextCrmId } from "./crm-id";
 
 export type ImportRow = { row: number; school: string; status: "create" | "duplicate" | "error" | "created" | "skipped"; detail: string };
@@ -16,6 +17,7 @@ export type ImportResult = { error?: string; rows?: ImportRow[]; summary?: strin
 const MAX_ROWS = 2000;
 const MAX_BYTES = 5 * 1024 * 1024;
 
+const intOrNull = (v: string | null) => { const n = toNum(v); return n == null ? null : Math.round(n); };
 const pick = (list: string[], v: string | null) => (v ? list.find((x) => x.toLowerCase() === v.toLowerCase()) ?? null : null);
 const toNum = (v: string | null) => {
   if (!v) return null;
@@ -105,13 +107,17 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
       row: rowNo, school: schoolName, programmeIds,
       data: {
         ...record, nameKey: normaliseName(schoolName), phoneKey: phoneKey(record.phone),
-        category: pick(SCHOOL_CATEGORIES, get("category")), schoolType: pick(SCHOOL_TYPES, get("schoolType")),
+        category: normaliseBoard(get("category"), get("state")), schoolType: pick(SCHOOL_TYPES, get("schoolType")),
         website: get("website"), address: get("address"), state: get("state"), district: get("district"), area: get("area"),
-        latitude: toNum(get("latitude")), longitude: toNum(get("longitude")),
-        studentCount: toNum(get("studentCount")), branchCount: toNum(get("branchCount")), grades: grades.join(","),
+        latitude: toNum(get("latitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lat ?? null,
+        longitude: toNum(get("longitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lng ?? null,
+        studentCount: intOrNull(get("studentCount")), branchCount: toNum(get("branchCount")), grades: grades.join(","),
         managementName: get("managementName"), principalName: get("principalName"), principalPhone: get("principalPhone"),
         principalEmail: get("principalEmail"), coordinatorName: get("coordinatorName"), coordinatorPhone: get("coordinatorPhone"),
-        coordinatorEmail: get("coordinatorEmail"), leadSourceId: source?.id ?? null, channelId: channel?.id ?? null,
+        coordinatorEmail: get("coordinatorEmail"), mediumOfInstruction: get("mediumOfInstruction"),
+        establishedYear: intOrNull(get("establishedYear")), teacherCount: intOrNull(get("teacherCount")),
+        feeMin: intOrNull(get("feeMin")), feeMax: intOrNull(get("feeMax")), mapsUrl: get("mapsUrl"),
+        leadSourceId: source?.id ?? null, channelId: channel?.id ?? null,
         assignedToId, reportingManagerId: users.find((u) => u.id === assignedToId)?.managerId ?? null,
         priority: pick([...PRIORITIES], get("priority")) ?? "Warm", estimatedPotential: toNum(get("estimatedPotential")),
         remarks: get("remarks"), createdById: user.id, stageId: stage.id,

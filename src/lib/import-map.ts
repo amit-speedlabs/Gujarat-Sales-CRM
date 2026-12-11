@@ -27,6 +27,12 @@ export const IMPORT_FIELDS = {
   coordinatorName: ["coordinator", "coordinatorname"],
   coordinatorPhone: ["coordinatorphone", "coordinatorcontact"],
   coordinatorEmail: ["coordinatoremail"],
+  mediumOfInstruction: ["medium", "mediumofinstruction", "language"],
+  establishedYear: ["established", "establishedyear", "yearofestablishment", "founded"],
+  teacherCount: ["teachers", "teachercount", "noofteachers", "faculty", "facultycount"],
+  feeMin: ["feemin", "minfee", "annualfeemin", "feefrom"],
+  feeMax: ["feemax", "maxfee", "annualfeemax", "feeto"],
+  mapsUrl: ["mapsurl", "googlemaps", "googlemapslink", "maplink", "location", "googlelocation"],
   leadSource: ["leadsource", "source"],
   channel: ["channel", "prospectchannel"],
   assignedToEmail: ["assignedtoemail", "owneremail", "salespersonemail"],
@@ -56,6 +62,7 @@ export function mapHeaders(headers: string[]): { map: Partial<Record<ImportField
 export const TEMPLATE_HEADERS = [
   "School Name", "Category", "Type", "Phone", "Email", "Website", "Address", "PIN", "State", "District", "City", "Area",
   "Students", "Branches", "Affiliation No", "Management", "Principal", "Principal Phone", "Principal Email",
-  "Coordinator", "Coordinator Phone", "Coordinator Email", "Lead Source", "Channel", "Assigned To Email", "Priority",
+  "Coordinator", "Coordinator Phone", "Coordinator Email", "Medium", "Established", "Teachers", "Fee Min", "Fee Max",
+  "Google Maps Link", "Lead Source", "Channel", "Assigned To Email", "Priority",
   "Programmes", "Estimated Potential", "Remarks",
 ];

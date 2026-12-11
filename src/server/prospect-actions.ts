@@ -11,6 +11,7 @@ import { can } from "@/lib/roles";
 import { assignableUserIds, canEditProspect, canViewProspect } from "@/lib/scope";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateInput } from "@/lib/duplicates";
 import { GRADES, PRIORITIES, TASK_PRIORITIES } from "@/lib/constants";
+import { FACILITIES, parseMapsCoordinates } from "@/lib/school-profile";
 import { num, str } from "@/lib/format";
 import { nextCrmId } from "./crm-id";
 
@@ -72,7 +73,7 @@ export type SaveProspectState = {
   duplicates?: DuplicateView[];
 };
 
-type ContactInput = { name: string; designation?: string; phone?: string; email?: string };
+type ContactInput = { name: string; designation?: string; department?: string; phone?: string; email?: string; isDecisionMaker?: boolean };
 
 export async function saveProspect(_prev: SaveProspectState | undefined, formData: FormData): Promise<SaveProspectState> {
   const { user, scopeUser, teamIds } = await getScope();
@@ -91,7 +92,12 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
 
   let contacts: ContactInput[] = [];
   try {
-    contacts = (JSON.parse(String(formData.get("contacts") ?? "[]")) as ContactInput[]).filter((c) => c.name?.trim());
+    contacts = (JSON.parse(String(formData.get("contacts") ?? "[]")) as ContactInput[])
+      .filter((c) => c.name?.trim())
+      .map((c) => ({
+        name: c.name.trim(), designation: c.designation?.trim() || undefined, department: c.department?.trim() || undefined,
+        phone: c.phone?.trim() || undefined, email: c.email?.trim() || undefined, isDecisionMaker: !!c.isDecisionMaker,
+      }));
   } catch {
     return { error: "Could not read the contacts list." };
   }
@@ -107,8 +113,18 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
   const reportingManagerId =
     str(formData.get("reportingManagerId")) ?? allUsers.find((u) => u.id === assignedToId)?.managerId ?? null;
 
-  const lat = num(formData.get("latitude"));
-  const lng = num(formData.get("longitude"));
+  // Coordinates typed in win; otherwise take them from a pasted Google Maps link.
+  const mapsUrl = str(formData.get("mapsUrl"));
+  const fromLink = parseMapsCoordinates(mapsUrl);
+  const lat = num(formData.get("latitude")) ?? fromLink?.lat ?? null;
+  const lng = num(formData.get("longitude")) ?? fromLink?.lng ?? null;
+  const int = (k: string) => { const n = num(formData.get(k)); return n == null ? null : Math.max(0, Math.round(n)); };
+  let feeMin = int("feeMin");
+  let feeMax = int("feeMax");
+  if (feeMin != null && feeMax != null && feeMin > feeMax) [feeMin, feeMax] = [feeMax, feeMin];
+  const establishedYear = int("establishedYear");
+  if (establishedYear != null && (establishedYear < 1800 || establishedYear > new Date().getFullYear()))
+    return { fieldErrors: { establishedYear: "Enter a year like 1998" }, error: "Please fix the highlighted fields." };
   const data = {
     schoolName: schoolName!,
     nameKey: normaliseName(schoolName!),
@@ -127,8 +143,8 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     area: str(formData.get("area")),
     latitude: lat,
     longitude: lng,
-    mapsUrl: str(formData.get("mapsUrl")),
-    studentCount: num(formData.get("studentCount")),
+    mapsUrl,
+    studentCount: int("studentCount"),
     branchCount: num(formData.get("branchCount")),
     grades: grades.join(","),
     affiliationNo: str(formData.get("affiliationNo")),
@@ -139,6 +155,13 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     coordinatorName: str(formData.get("coordinatorName")),
     coordinatorPhone: str(formData.get("coordinatorPhone")),
     coordinatorEmail: str(formData.get("coordinatorEmail")),
+    mediumOfInstruction: str(formData.get("mediumOfInstruction")),
+    establishedYear,
+    teacherCount: int("teacherCount"),
+    feeMin,
+    feeMax,
+    facilities: formData.getAll("facilities").map(String).filter((f) => FACILITIES.includes(f)).join(","),
+    currentPartners: str(formData.get("currentPartners")),
     leadSourceId: str(formData.get("leadSourceId")),
     channelId: str(formData.get("channelId")),
     assignedToId,
@@ -282,7 +305,8 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
     "category", "schoolType", "website", "email", "phone", "phoneKey", "address", "pinCode", "state", "district",
     "city", "area", "latitude", "longitude", "mapsUrl", "studentCount", "branchCount", "affiliationNo",
     "managementName", "principalName", "principalPhone", "principalEmail", "coordinatorName", "coordinatorPhone",
-    "coordinatorEmail", "leadSourceId", "channelId", "assignedToId", "reportingManagerId", "estimatedPotential",
+    "coordinatorEmail", "mediumOfInstruction", "establishedYear", "teacherCount", "feeMin", "feeMax", "currentPartners",
+    "leadSourceId", "channelId", "assignedToId", "reportingManagerId", "estimatedPotential",
     "programmeOther",
   ] as const;
   const fill: Record<string, unknown> = {};
@@ -294,6 +318,7 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
     }
   }
   if (!primary.grades && dup.grades) fill.grades = dup.grades;
+  if (dup.facilities) fill.facilities = [...new Set([...primary.facilities.split(","), ...dup.facilities.split(",")].filter(Boolean))].join(",");
   if (dup.remarks)
     fill.remarks = [primary.remarks, `[Merged from ${dup.crmId}] ${dup.remarks}`].filter(Boolean).join("\n");
 

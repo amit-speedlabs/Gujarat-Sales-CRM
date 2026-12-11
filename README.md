@@ -56,7 +56,8 @@ Roles and permissions live in `src/lib/roles.ts`; data scope lives in `src/lib/s
 | Opportunities | Programme-wise lines (students × price per student, or a lump sum), probability by stage, weighted pipeline, expected close date, academic year, lost reasons. Deals at or above the approval threshold (default ₹5 lakh, set in Settings) need State Head / RSM approval before Verbal Commitment or Won; changing the value re-opens approval |
 | Sales Pipeline | Board view of schools by stage |
 | Team Management | Users, roles, reporting managers, covered states, activation, 30-day visit counts |
-| Reports & Analytics | Team activity, schools & conversion funnel, opportunities & revenue (by stage, programme, owner, state, lost reasons), visits & meetings. Date range on every tab |
+| School profile | Board (CBSE, GSEB, ICSE, IB, Cambridge…), students, teachers, fee range, medium, year established, facilities, current partners; Google Maps link (coordinates read from the link), embedded map and directions; principal, coordinator and any number of faculty contacts with call / WhatsApp / email buttons and a decision-maker flag; profile completeness score |
+| Reports & Analytics | Overview (KPIs vs previous period, 6-month trends, weighted forecast by close month), team activity, funnel with step conversion and days in stage, school segments (board, size, fee band, type, medium, grades, district, facilities), opportunities & revenue, visits & follow-up discipline, data quality (completeness, stale schools). All scoped by role |
 | Import / Export | CSV exports for schools, opportunities, visits, meetings, follow-ups and team activity (scoped and audited). CSV import of schools with a template, header auto-mapping, preview, duplicate skipping and per-row errors |
 | Settings | Stages, lead sources, channels, programmes, approval threshold, audit log |
 

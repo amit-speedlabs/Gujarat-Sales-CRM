@@ -1,4 +1,7 @@
-export const SCHOOL_CATEGORIES = ["CBSE", "ICSE", "State Board", "IB", "Cambridge", "Other"];
+import { BOARDS } from "./school-profile";
+
+/** School boards ("category" in the PRD). */
+export const SCHOOL_CATEGORIES = BOARDS;
 export const SCHOOL_TYPES = ["Private", "Government", "Semi-Government", "Trust-managed", "Chain School"];
 export const PRIORITIES = ["Hot", "Warm", "Cold"] as const;
 export const GRADES = [

@@ -94,7 +94,7 @@ model Prospect {
   // Basic information
   schoolName  String
   nameKey     String // normalised name used for duplicate detection
-  category    String? // CBSE, ICSE, State Board, IB, Cambridge, Other
+  category    String? // board: see BOARDS in src/lib/school-profile.ts
   schoolType  String? // Private, Government, Semi-Government, Trust-managed, Chain School
   website     String?
   email       String?
@@ -123,6 +123,13 @@ model Prospect {
   coordinatorName  String?
   coordinatorPhone String?
   coordinatorEmail String?
+  mediumOfInstruction String?
+  establishedYear     Int?
+  teacherCount        Int?
+  feeMin              Int? // annual tuition fee per student (₹), lower end
+  feeMax              Int? // upper end
+  facilities          String  @default("") // comma-separated, see FACILITIES
+  currentPartners     String? // ed-tech / coaching partners already working with the school
   // Lead information
   leadSourceId       String?
   leadSource         LeadSource? @relation(fields: [leadSourceId], references: [id])
@@ -167,6 +174,7 @@ model Prospect {
   @@index([affiliationNo])
   @@index([assignedToId])
   @@index([state])
+  @@index([category])
 }
 
 model ProspectProgramme {
@@ -186,6 +194,8 @@ model Contact {
   designation String?
   phone       String?
   email       String?
+  department  String? // subject / section for faculty
+  isDecisionMaker Boolean @default(false)
   notes       String?
   createdAt   DateTime @default(now())
 }
