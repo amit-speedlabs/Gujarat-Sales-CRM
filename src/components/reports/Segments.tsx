@@ -8,7 +8,7 @@ import { compactINR, scopes, type ReportContext } from "./context";
 
 function SegmentTable({ rows, first, link }: { rows: SegmentRow[]; first: string; link?: (label: string) => string | null }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="scroll-x overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
           <tr><th className="th">{first}</th><th className="th text-right">Schools</th><th className="th text-right">Students</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th><th className="th text-right">Potential</th></tr>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FilterToggle } from "@/components/FilterToggle";
 import type { Prisma } from "@prisma/client";
 import { PageHeader, Section, StatCard, Empty } from "@/components/ui";
 import { Icon } from "@/components/Icon";
@@ -78,22 +79,46 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-6">
         <input type="hidden" name="view" value={view} />
         <input name="q" defaultValue={params.q} placeholder="Search school, name, OPP ID" className="input col-span-2" />
+        <FilterToggle active={[params.stage, params.programme, params.approval, params.owner].filter(Boolean).length}>
         <select name="stage" defaultValue={params.stage ?? ""} className="input"><option value="">All stages</option>{OPP_STAGES.map((s) => <option key={s.name}>{s.name}</option>)}</select>
         <select name="programme" defaultValue={params.programme ?? ""} className="input"><option value="">All programmes</option>{programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <select name="approval" defaultValue={params.approval ?? ""} className="input"><option value="">Any approval</option>{Object.keys(APPROVAL_STYLE).map((a) => <option key={a}>{a}</option>)}</select>
         {isManager ? (
           <select name="owner" defaultValue={params.owner ?? ""} className="input"><option value="">Everyone</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
         ) : <span />}
+        </FilterToggle>
         <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 sm:col-span-3 lg:col-span-6">
           <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-            {tabs.map(([k, label]) => <Link key={k} href={`?view=${k}`} className={`rounded-md px-3 py-1 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
+            {tabs.map(([k, label]) => <Link key={k} href={`?view=${k}`} className={`tap rounded-md px-3 py-1 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
           </div>
           <div className="flex gap-2"><Link href="/opportunities" className="btn-ghost">Clear</Link><button className="btn-secondary">Apply</button></div>
         </div>
       </form>
 
       {opps.length === 0 ? <div className="card"><Empty>No opportunities match.</Empty></div> : (
-        <div className="card overflow-x-auto">
+        <>
+        {/* Phones: a card per deal. */}
+        <div className="space-y-2 md:hidden">
+          {opps.map((o) => {
+            const overdue = o.expectedCloseDate && o.expectedCloseDate < new Date() && OPEN_OPP_STAGES.includes(o.stage);
+            return (
+              <Link key={o.id} href={`/opportunities/${o.id}`} className="card block p-3 active:bg-slate-50">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 font-medium text-slate-900">{o.prospect.schoolName}</div>
+                  <div className="shrink-0 font-semibold tabular-nums text-slate-900">{formatINR(o.amount)}</div>
+                </div>
+                <div className="mt-0.5 text-xs text-slate-500">{o.oppId} · {o.lines.map((l) => l.programme.code ?? l.programme.name).join(", ") || "No programmes"}</div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                  <span className="badge bg-slate-50 text-slate-700 ring-slate-200">{o.stage} · {o.probability}%</span>
+                  <span className={`badge ${APPROVAL_STYLE[o.approvalStatus]}`}>{o.approvalStatus}</span>
+                  <span className={overdue ? "font-medium text-rose-600" : "text-slate-500"}>Close {formatDate(o.expectedCloseDate)}</span>
+                  <span className="text-slate-500">· {o.owner.name}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+        <div className="card scroll-x hidden overflow-x-auto md:block">
           <table className="min-w-full divide-y divide-slate-100">
             <thead className="bg-slate-50"><tr>
               <th className="th">Opportunity</th><th className="th">Programmes</th><th className="th">Stage</th><th className="th">Approval</th>
@@ -117,6 +142,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );

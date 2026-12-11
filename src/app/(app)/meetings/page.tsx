@@ -47,7 +47,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm">
           {tabs.map(([k, label]) => (
-            <Link key={k} href={`?view=${k}${owner ? `&owner=${owner}` : ""}`} className={`whitespace-nowrap rounded-md px-3 py-1.5 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>
+            <Link key={k} href={`?view=${k}${owner ? `&owner=${owner}` : ""}`} className={`tap whitespace-nowrap rounded-md px-3 py-1.5 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>
               {label} <span className="text-xs text-slate-400">{countOf[k]}</span>
             </Link>
           ))}

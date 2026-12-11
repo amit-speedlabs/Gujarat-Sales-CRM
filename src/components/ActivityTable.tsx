@@ -9,7 +9,33 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
     { visits: 0, meetings: 0, tasks: 0, overdue: 0, prospects: 0, opps: 0, pipeline: 0, won: 0 },
   );
   return (
-    <div className="overflow-x-auto">
+    <>
+    {/* Phones: one card per salesperson instead of an 11-column table. */}
+    <div className="-mx-1 space-y-2 md:hidden">
+      {rows.map((r) => (
+        <Link key={r.userId} href={`/visits?from=${from}&to=${to}&owner=${r.userId}`} className="block rounded-lg border border-slate-100 p-3 active:bg-slate-50">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="font-medium text-slate-900">{r.name}</span>
+            <span className="text-xs text-slate-500">{isRole(r.role) ? ROLES[r.role] : r.role}</span>
+          </div>
+          <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
+            <MiniStat label="Visits" value={r.visits} />
+            <MiniStat label="Schools" value={r.schoolsVisited} />
+            <MiniStat label="Meetings" value={r.meetingsHeld} />
+            <MiniStat label="Overdue" value={r.overdueTasks} warn={r.overdueTasks > 0} />
+          </dl>
+          {(r.openPipeline > 0 || r.wonValue > 0 || r.newProspects > 0) && (
+            <div className="mt-2 text-xs text-slate-500">
+              {r.newProspects} new prospects · Pipeline {formatINR(r.openPipeline)} · Won {formatINR(r.wonValue)}
+            </div>
+          )}
+        </Link>
+      ))}
+      <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold">
+        <span>Total</span><span>{total.visits} visits · {total.meetings} meetings</span>
+      </div>
+    </div>
+    <div className="scroll-x hidden overflow-x-auto md:block">
       <table className="min-w-full text-sm">
         <thead>
           <tr>
@@ -43,6 +69,16 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
           </tr>
         </tbody>
       </table>
+    </div>
+    </>
+  );
+}
+
+function MiniStat({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
+  return (
+    <div className="rounded-md bg-slate-50 py-1.5">
+      <dd className={`text-base font-semibold tabular-nums ${warn ? "text-rose-600" : "text-slate-900"}`}>{value}</dd>
+      <dt className="text-[10px] uppercase tracking-wide text-slate-500">{label}</dt>
     </div>
   );
 }

@@ -22,7 +22,7 @@ function MasterList({ kind, title, items, note }: { kind: string; title: string;
               <input type="hidden" name="kind" value={kind} />
               <input type="hidden" name="id" value={i.id} />
               <input name="order" type="number" defaultValue={i.order} className="input w-16" aria-label="Order" />
-              <input name="name" defaultValue={i.name} className={`input min-w-0 flex-1 ${i.isActive ? "" : "text-slate-400 line-through"}`} aria-label="Name" />
+              <input name="name" defaultValue={i.name} className={`input order-first min-w-0 basis-full sm:order-none sm:basis-0 sm:flex-1 ${i.isActive ? "" : "text-slate-400 line-through"}`} aria-label="Name" />
               {i.color !== undefined && (
                 <select name="color" defaultValue={i.color} className="input w-28" aria-label="Colour">
                   {Object.keys(STAGE_COLORS).map((c) => <option key={c}>{c}</option>)}
@@ -103,7 +103,7 @@ async function MasterData() {
 async function AuditLog() {
   const logs = await prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true } } } });
   return (
-    <div className="card overflow-x-auto">
+    <div className="card scroll-x overflow-x-auto">
       <table className="min-w-full divide-y divide-slate-100">
         <thead className="bg-slate-50"><tr><th className="th">When</th><th className="th">User</th><th className="th">Action</th><th className="th">Record</th><th className="th">Details</th></tr></thead>
         <tbody className="divide-y divide-slate-100">

@@ -82,7 +82,7 @@ export default async function MergePage({
 
       {other && (
         <Section title="Compare records" actions={<Link href={`/prospects/${other.id}/merge?with=${primary.id}`} className="text-xs font-medium text-brand-600 hover:underline">Keep the other record instead</Link>}>
-          <div className="overflow-x-auto">
+          <div className="scroll-x overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead><tr><th className="th">Field</th><th className="th">Keep (primary)</th><th className="th">Merge in (will be retired)</th></tr></thead>
               <tbody className="divide-y divide-slate-100">

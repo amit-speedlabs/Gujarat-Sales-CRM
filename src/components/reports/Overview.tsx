@@ -79,7 +79,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Section title="Forecast: weighted pipeline by expected close month">
           <ColumnChart format={compactINR} points={forecast.rows.map((r) => ({ label: r.label, short: r.short, value: r.weighted }))} />
-          <table className="mt-4 min-w-full text-sm">
+          <div className="scroll-x mt-4 overflow-x-auto"><table className="min-w-full text-sm">
             <thead><tr><th className="th">Month</th><th className="th text-right">Deals</th><th className="th text-right">Open value</th><th className="th text-right">Weighted</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {forecast.rows.map((r) => (
@@ -87,7 +87,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
               ))}
               {forecast.undated.count > 0 && <tr className="text-slate-500"><td className="td">No close date</td><td className="td text-right tabular-nums">{forecast.undated.count}</td><td className="td text-right tabular-nums">{formatINR(forecast.undated.total)}</td><td className="td text-right tabular-nums">{formatINR(forecast.undated.weighted)}</td></tr>}
             </tbody>
-          </table>
+          </table></div>
           <p className="mt-2 text-xs text-slate-500">Weighted = deal value × stage probability. Deals whose close date has passed are counted in the current month.</p>
         </Section>
         <div className="space-y-6">

@@ -4,6 +4,7 @@ import { FollowUpForm, ReassignForm, StatusChangeForm } from "@/components/Prosp
 import { AttachmentGallery, UploadForm } from "@/components/Attachments";
 import { Icon } from "@/components/Icon";
 import { CompletenessMeter, KeyFacts, LocationCard, PeopleList } from "@/components/SchoolProfile";
+import { whatsappLink } from "@/lib/school-profile";
 import { can } from "@/lib/roles";
 import { formatDate, formatDateTime, formatINR, formatTime } from "@/lib/format";
 import { setFollowUpStatus } from "@/server/prospect-actions";
@@ -22,6 +23,13 @@ export default async function ProspectDetailPage({
     ...(p.coordinatorName ? [{ name: p.coordinatorName, role: "School coordinator", phone: p.coordinatorPhone, email: p.coordinatorEmail }] : []),
     ...p.contacts.map((c) => ({ name: c.name, role: c.designation ?? "Contact", department: c.department, phone: c.phone, email: c.email, decisionMaker: c.isDecisionMaker })),
   ];
+
+  // Phone quick actions: the number most likely to reach a decision maker.
+  const callNumber = (p.principalPhone || p.phone || people.find((x) => x.phone)?.phone || "").replace(/\s/g, "");
+  const wa = whatsappLink(p.principalPhone || p.phone || people.find((x) => x.phone)?.phone);
+  const directions = p.latitude != null && p.longitude != null
+    ? `https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`
+    : p.mapsUrl ?? null;
 
   return (
     <>
@@ -52,6 +60,13 @@ export default async function ProspectDetailPage({
         <StageBadge name={p.stage.name} color={p.stage.color} />
         <PriorityBadge priority={p.priority} />
         <span className="text-xs text-slate-500">Owner: {p.assignedTo?.name ?? "Unassigned"}{p.reportingManager ? ` · Manager: ${p.reportingManager.name}` : ""}</span>
+      </div>
+
+      <div className="-mt-2 mb-6 grid grid-cols-4 gap-2 md:hidden">
+        <QuickAction href={callNumber ? `tel:${callNumber}` : undefined} icon="phone" label="Call" />
+        <QuickAction href={wa ?? undefined} icon="chat" label="WhatsApp" external />
+        <QuickAction href={editable ? `/visits/new?prospect=${p.id}` : undefined} icon="map" label="Log visit" />
+        <QuickAction href={directions ?? undefined} icon="pin" label="Directions" external />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -207,4 +222,11 @@ export default async function ProspectDetailPage({
       </div>
     </>
   );
+}
+
+function QuickAction({ href, icon, label, external }: { href?: string; icon: string; label: string; external?: boolean }) {
+  const cls = "flex flex-col items-center justify-center gap-1 rounded-xl border bg-white py-2.5 text-xs font-medium shadow-sm";
+  if (!href) return <span className={`${cls} border-slate-100 text-slate-300`} aria-disabled="true"><Icon name={icon} className="h-5 w-5" />{label}</span>;
+  if (external || href.startsWith("tel:")) return <a href={href} target={external ? "_blank" : undefined} rel="noreferrer" className={`${cls} border-slate-200 text-brand-700 active:bg-brand-50`}><Icon name={icon} className="h-5 w-5" />{label}</a>;
+  return <Link href={href} className={`${cls} border-slate-200 text-brand-700 active:bg-brand-50`}><Icon name={icon} className="h-5 w-5" />{label}</Link>;
 }
