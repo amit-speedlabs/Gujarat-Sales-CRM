@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -16,8 +17,10 @@ export function AppShell({
 
   const sidebar = (
     <div className="flex h-full flex-col bg-brand-900 text-slate-200">
-      <div className="flex items-center gap-2 px-5 py-5">
-        <div className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 font-bold text-white">S</div>
+      <div className="flex items-center gap-3 px-5 py-5">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white p-1">
+          <Image src="/brand/stemlearn-mark.png" alt="STEMLearn.AI" width={28} height={28} priority />
+        </div>
         <div>
           <div className="text-sm font-semibold text-white">School Sales CRM</div>
           <div className="text-[11px] text-slate-400">Gujarat Sales</div>
@@ -64,6 +67,7 @@ export function AppShell({
           <button className="btn-ghost -ml-2 px-2" onClick={() => setOpen(true)} aria-label="Open menu">
             <Icon name="menu" className="h-5 w-5" />
           </button>
+          <Image src="/brand/stemlearn-mark.png" alt="STEMLearn.AI" width={24} height={24} />
           <span className="text-sm font-semibold">School Sales CRM</span>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
