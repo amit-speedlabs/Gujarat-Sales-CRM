@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { COUNTRIES, GEO, STATES } from "@/lib/geo";
-import { GRADES, PRIORITIES, SCHOOL_CATEGORIES, SCHOOL_TYPES } from "@/lib/constants";
+import { GRADES, PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { BOARDS, BOARD_LABELS, CONTACT_ROLES, FACILITIES, MEDIUMS, mapsSearchLink, parseMapsCoordinates } from "@/lib/school-profile";
 import { formatDate } from "@/lib/format";
 import { checkDuplicates, saveProspect, type DuplicateView } from "@/server/prospect-actions";
 import { Icon } from "./Icon";
 
 type Option = { id: string; name: string };
 type UserOption = { id: string; name: string; managerId: string | null };
-type Contact = { name: string; designation?: string; phone?: string; email?: string };
+type Contact = { name: string; designation?: string; department?: string; phone?: string; email?: string; isDecisionMaker?: boolean };
 
 export type ProspectFormValues = Partial<{
   id: string; crmId: string; schoolName: string; category: string | null; schoolType: string | null;
@@ -20,6 +21,8 @@ export type ProspectFormValues = Partial<{
   studentCount: number | null; branchCount: number | null; grades: string; affiliationNo: string | null;
   managementName: string | null; principalName: string | null; principalPhone: string | null; principalEmail: string | null;
   coordinatorName: string | null; coordinatorPhone: string | null; coordinatorEmail: string | null;
+  mediumOfInstruction: string | null; establishedYear: number | null; teacherCount: number | null;
+  feeMin: number | null; feeMax: number | null; facilities: string; currentPartners: string | null;
   leadSourceId: string | null; channelId: string | null; assignedToId: string | null; reportingManagerId: string | null;
   priority: string; estimatedPotential: number | null; remarks: string | null; programmeOther: string | null;
   createdAt: Date;
@@ -72,6 +75,23 @@ export function ProspectForm({
   const [manager, setManager] = useState(v(initial?.reportingManagerId) || managers.find((u) => u.id === (v(initial?.assignedToId) || currentUserId))?.managerId || "");
 
   const [contacts, setContacts] = useState<Contact[]>(initial?.contacts ?? []);
+  const [mapsNote, setMapsNote] = useState<string | null>(null);
+  const setCoords = (lat: number, lng: number) => {
+    const f = formRef.current!;
+    (f.elements.namedItem("latitude") as HTMLInputElement).value = lat.toFixed(6);
+    (f.elements.namedItem("longitude") as HTMLInputElement).value = lng.toFixed(6);
+  };
+  const readMapsLink = (url: string) => {
+    if (!url.trim()) return setMapsNote(null);
+    const c = parseMapsCoordinates(url);
+    if (c) { setCoords(c.lat, c.lng); setMapsNote(`Location set from the link: ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`); }
+    else setMapsNote("Short links don't include coordinates. Open the link, then copy the full address-bar URL, or tap \"Use my current location\" at the school.");
+  };
+  const findOnMaps = () => {
+    const f = formRef.current!;
+    const val = (k: string) => (f.elements.namedItem(k) as HTMLInputElement | null)?.value;
+    window.open(mapsSearchLink([val("schoolName"), val("area"), city, district, stateName]), "_blank", "noopener");
+  };
   const [programmeIds, setProgrammeIds] = useState<string[]>(initial?.programmeIds ?? []);
   const otherProgramme = programmes.find((p) => p.name === "Other");
 
@@ -156,10 +176,10 @@ export function ProspectForm({
         <F label="School code / CRM ID" name="crmId">
           <input id="crmId" className="input bg-slate-50" value={initial?.crmId ?? "Auto-generated on save"} readOnly />
         </F>
-        <F label="School category" name="category">
+        <F label="Board" name="category">
           <select id="category" name="category" defaultValue={v(initial?.category)} className="input">
             <option value="">Select…</option>
-            {SCHOOL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            {BOARDS.map((c) => <option key={c} value={c}>{BOARD_LABELS[c] ?? c}</option>)}
           </select>
         </F>
         <F label="School type" name="schoolType">
@@ -213,8 +233,15 @@ export function ProspectForm({
         <F label="Area / locality" name="area">
           <input id="area" name="area" defaultValue={v(initial?.area)} className="input" />
         </F>
-        <F label="Google Maps link" name="mapsUrl">
-          <input id="mapsUrl" name="mapsUrl" type="url" defaultValue={v(initial?.mapsUrl)} className="input" placeholder="https://maps.google.com/…" />
+        <F label="Google Maps link" name="mapsUrl" className="sm:col-span-2 lg:col-span-3">
+          <div className="flex gap-2">
+            <input id="mapsUrl" name="mapsUrl" type="url" defaultValue={v(initial?.mapsUrl)} className="input" placeholder="Paste the school's Google Maps link"
+              onBlur={(e) => readMapsLink(e.target.value)} onPaste={(e) => readMapsLink(e.clipboardData.getData("text"))} />
+            <button type="button" className="btn-secondary shrink-0" onClick={findOnMaps} title="Search Google Maps for this school">
+              <Icon name="map" className="h-4 w-4" /> Find
+            </button>
+          </div>
+          {mapsNote && <p className="mt-1 text-xs text-slate-500">{mapsNote}</p>}
         </F>
         <F label="Latitude" name="latitude">
           <input id="latitude" name="latitude" inputMode="decimal" defaultValue={v(initial?.latitude)} className="input" />
@@ -224,11 +251,7 @@ export function ProspectForm({
         </F>
         <div className="flex items-end">
           <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => {
-            navigator.geolocation?.getCurrentPosition((pos) => {
-              const f = formRef.current!;
-              (f.elements.namedItem("latitude") as HTMLInputElement).value = pos.coords.latitude.toFixed(6);
-              (f.elements.namedItem("longitude") as HTMLInputElement).value = pos.coords.longitude.toFixed(6);
-            });
+            navigator.geolocation?.getCurrentPosition((pos) => setCoords(pos.coords.latitude, pos.coords.longitude));
           }}>Use my current location</button>
         </div>
       </Fieldset>
@@ -243,6 +266,39 @@ export function ProspectForm({
         <F label="Board affiliation number" name="affiliationNo">
           <input id="affiliationNo" name="affiliationNo" defaultValue={v(initial?.affiliationNo)} className="input" />
         </F>
+        <F label="Number of teachers" name="teacherCount">
+          <input id="teacherCount" name="teacherCount" type="number" min={0} defaultValue={v(initial?.teacherCount)} className="input" />
+        </F>
+        <F label="Medium of instruction" name="mediumOfInstruction">
+          <select id="mediumOfInstruction" name="mediumOfInstruction" defaultValue={v(initial?.mediumOfInstruction)} className="input">
+            <option value="">Select…</option>
+            {MEDIUMS.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </F>
+        <F label="Year established" name="establishedYear" error={errors.establishedYear}>
+          <input id="establishedYear" name="establishedYear" type="number" min={1800} max={new Date().getFullYear()} defaultValue={v(initial?.establishedYear)} className="input" placeholder="e.g. 2004" />
+        </F>
+        <F label="Annual fee per student (₹)" name="feeMin" className="sm:col-span-2 lg:col-span-1">
+          <div className="flex items-center gap-2">
+            <input id="feeMin" name="feeMin" inputMode="numeric" defaultValue={v(initial?.feeMin)} className="input" placeholder="From" aria-label="Fee from" />
+            <span className="text-slate-400">–</span>
+            <input id="feeMax" name="feeMax" inputMode="numeric" defaultValue={v(initial?.feeMax)} className="input" placeholder="To" aria-label="Fee to" />
+          </div>
+        </F>
+        <F label="Current ed-tech / coaching partners" name="currentPartners" className="sm:col-span-2">
+          <input id="currentPartners" name="currentPartners" defaultValue={v(initial?.currentPartners)} className="input" placeholder="e.g. Byju's for JEE, local robotics vendor" />
+        </F>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <span className="label">Facilities</span>
+          <div className="flex flex-wrap gap-2">
+            {FACILITIES.map((f) => (
+              <label key={f} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                <input type="checkbox" name="facilities" value={f} defaultChecked={initial?.facilities?.split(",").includes(f)} className="accent-brand-600" />
+                {f}
+              </label>
+            ))}
+          </div>
+        </div>
         <div className="sm:col-span-2 lg:col-span-3">
           <span className="label">Grades available</span>
           <div className="flex flex-wrap gap-2">
@@ -277,26 +333,34 @@ export function ProspectForm({
         </F>
         <div className="sm:col-span-2 lg:col-span-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="label mb-0">Other important contact persons</span>
+            <span className="label mb-0">Coordinators, faculty and other contacts</span>
             <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setContacts([...contacts, { name: "" }])}>
               <Icon name="plus" className="h-3.5 w-3.5" /> Add contact
             </button>
           </div>
           {contacts.length === 0 && <p className="text-xs text-slate-400">No additional contacts.</p>}
           <div className="space-y-2">
-            {contacts.map((c, i) => (
-              <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-                {(["name", "designation", "phone", "email"] as const).map((k) => (
-                  <input key={k} placeholder={k[0].toUpperCase() + k.slice(1)} value={c[k] ?? ""} className="input"
-                    onChange={(e) => setContacts(contacts.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />
-                ))}
-                <button type="button" className="btn-ghost col-span-2 sm:col-span-1" aria-label="Remove contact"
-                  onClick={() => setContacts(contacts.filter((_, j) => j !== i))}>
-                  <Icon name="x" />
-                </button>
-              </div>
-            ))}
+            {contacts.map((c, i) => {
+              const set = (patch: Partial<Contact>) => setContacts(contacts.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+              return (
+                <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_1fr_1fr_auto_auto]">
+                  <input placeholder="Name" value={c.name ?? ""} className="input" onChange={(e) => set({ name: e.target.value })} />
+                  <input placeholder="Designation" list="contact-roles" value={c.designation ?? ""} className="input" onChange={(e) => set({ designation: e.target.value })} />
+                  <input placeholder="Subject / section" value={c.department ?? ""} className="input" onChange={(e) => set({ department: e.target.value })} />
+                  <input placeholder="Phone" type="tel" value={c.phone ?? ""} className="input" onChange={(e) => set({ phone: e.target.value })} />
+                  <input placeholder="Email" type="email" value={c.email ?? ""} className="input" onChange={(e) => set({ email: e.target.value })} />
+                  <label className="flex items-center gap-1.5 whitespace-nowrap px-1 text-xs text-slate-600">
+                    <input type="checkbox" checked={!!c.isDecisionMaker} className="accent-brand-600" onChange={(e) => set({ isDecisionMaker: e.target.checked })} />
+                    Decision maker
+                  </label>
+                  <button type="button" className="btn-ghost" aria-label="Remove contact" onClick={() => setContacts(contacts.filter((_, j) => j !== i))}>
+                    <Icon name="x" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
+          <datalist id="contact-roles">{CONTACT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>
         </div>
       </Fieldset>
 

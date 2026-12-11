@@ -56,12 +56,3 @@ export function Field({ label, value }: { label: string; value: React.ReactNode 
     </div>
   );
 }
-
-export function PendingSpec({ module, children }: { module: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-6 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      <strong>{module}</strong> is a preliminary version. The full workflow will be built once the rest of the PRD for this module is shared.
-      {children && <div className="mt-1 text-amber-800">{children}</div>}
-    </div>
-  );
-}

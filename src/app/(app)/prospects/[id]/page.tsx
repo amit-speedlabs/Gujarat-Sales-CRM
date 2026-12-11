@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Field, PageHeader, PriorityBadge, Section, StageBadge, Empty } from "@/components/ui";
-import { FollowUpForm, ReassignForm, StatusChangeForm, VisitForm } from "@/components/ProspectActions";
+import { FollowUpForm, ReassignForm, StatusChangeForm } from "@/components/ProspectActions";
+import { AttachmentGallery, UploadForm } from "@/components/Attachments";
 import { Icon } from "@/components/Icon";
+import { CompletenessMeter, KeyFacts, LocationCard, PeopleList } from "@/components/SchoolProfile";
 import { can } from "@/lib/roles";
-import { formatDate, formatDateTime, formatINR } from "@/lib/format";
+import { formatDate, formatDateTime, formatINR, formatTime } from "@/lib/format";
 import { setFollowUpStatus } from "@/server/prospect-actions";
 import { getAssignableUsers, getMasterData, getProspectForView } from "@/server/queries";
 
@@ -15,6 +17,11 @@ export default async function ProspectDetailPage({
   const { prospect: p, user, scopeUser, teamIds, canEdit } = await getProspectForView(id);
   const [{ stages }, assignable] = await Promise.all([getMasterData(), getAssignableUsers(scopeUser, teamIds)]);
   const editable = canEdit && p.isActive;
+  const people = [
+    ...(p.principalName ? [{ name: p.principalName, role: "Principal", phone: p.principalPhone, email: p.principalEmail, decisionMaker: true }] : []),
+    ...(p.coordinatorName ? [{ name: p.coordinatorName, role: "School coordinator", phone: p.coordinatorPhone, email: p.coordinatorEmail }] : []),
+    ...p.contacts.map((c) => ({ name: c.name, role: c.designation ?? "Contact", department: c.department, phone: c.phone, email: c.email, decisionMaker: c.isDecisionMaker })),
+  ];
 
   return (
     <>
@@ -30,7 +37,7 @@ export default async function ProspectDetailPage({
       )}
       <PageHeader
         title={p.schoolName}
-        subtitle={[p.crmId, p.category, p.schoolType, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+        subtitle={[p.crmId, p.category, p.studentCount ? `${p.studentCount.toLocaleString("en-IN")} students` : null, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
         actions={
           <>
             {editable && can(user.role, "prospects.merge") && (
@@ -49,23 +56,27 @@ export default async function ProspectDetailPage({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Section title="School details">
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Phone" value={p.phone} />
-              <Field label="Email" value={p.email} />
+          <Section title="School profile">
+            <KeyFacts p={p} />
+            <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="School phone" value={p.phone && <a className="text-brand-600 hover:underline" href={`tel:${p.phone.replace(/\s/g, "")}`}>{p.phone}</a>} />
+              <Field label="School email" value={p.email && <a className="text-brand-600 hover:underline" href={`mailto:${p.email}`}>{p.email}</a>} />
               <Field label="Website" value={p.website && <a className="text-brand-600 hover:underline" href={p.website} target="_blank" rel="noreferrer">{p.website}</a>} />
-              <Field label="Address" value={[p.address, p.area].filter(Boolean).join(", ")} />
-              <Field label="District / City" value={[p.district, p.city].filter(Boolean).join(" / ")} />
-              <Field label="PIN code" value={p.pinCode} />
-              <Field label="Location" value={p.mapsUrl ? <a className="text-brand-600 hover:underline" href={p.mapsUrl} target="_blank" rel="noreferrer">Open map</a> : p.latitude ? `${p.latitude}, ${p.longitude}` : null} />
-              <Field label="Students" value={p.studentCount?.toLocaleString("en-IN")} />
-              <Field label="Branches" value={p.branchCount} />
-              <Field label="Grades" value={p.grades.split(",").filter(Boolean).map((g) => g.replace("Grade ", "")).join(", ")} />
               <Field label="Affiliation no." value={p.affiliationNo} />
               <Field label="Management / trust" value={p.managementName} />
-              <Field label="Principal" value={[p.principalName, p.principalPhone, p.principalEmail].filter(Boolean).join(" · ")} />
-              <Field label="Coordinator" value={[p.coordinatorName, p.coordinatorPhone, p.coordinatorEmail].filter(Boolean).join(" · ")} />
+              <Field label="Grades" value={p.grades.split(",").filter(Boolean).map((g) => g.replace("Grade ", "")).join(", ")} />
+              <Field label="Current partners" value={p.currentPartners} />
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-slate-500">Facilities</dt>
+                <dd className="mt-1 flex flex-wrap gap-1.5">
+                  {p.facilities ? p.facilities.split(",").filter(Boolean).map((f) => <span key={f} className="badge bg-slate-100 text-slate-700 ring-slate-200">{f}</span>) : <span className="text-sm text-slate-400">—</span>}
+                </dd>
+              </div>
             </dl>
+          </Section>
+
+          <Section title={`Principal, coordinators & faculty (${people.length})`} actions={editable && <Link href={`/prospects/${p.id}/edit`} className="text-xs font-medium text-brand-600">Add or edit</Link>}>
+            <PeopleList people={people} />
           </Section>
 
           <Section title="Lead information">
@@ -87,19 +98,6 @@ export default async function ProspectDetailPage({
               </div>
               {p.remarks && <div className="sm:col-span-2 lg:col-span-3"><Field label="Remarks" value={<span className="whitespace-pre-line">{p.remarks}</span>} /></div>}
             </dl>
-          </Section>
-
-          <Section title={`Contacts (${p.contacts.length})`}>
-            {p.contacts.length === 0 ? <p className="text-sm text-slate-500">No additional contacts.</p> : (
-              <ul className="divide-y divide-slate-100">
-                {p.contacts.map((c) => (
-                  <li key={c.id} className="py-2 text-sm">
-                    <span className="font-medium">{c.name}</span>{c.designation && <span className="text-slate-500"> · {c.designation}</span>}
-                    <div className="text-xs text-slate-500">{[c.phone, c.email].filter(Boolean).join(" · ")}</div>
-                  </li>
-                ))}
-              </ul>
-            )}
           </Section>
 
           <Section title={`Follow-ups & tasks (${p.followUps.length})`}>
@@ -124,23 +122,59 @@ export default async function ProspectDetailPage({
             )}
           </Section>
 
-          <Section title={`Visits (${p.visits.length})`}>
-            {editable && <div className="mb-4"><VisitForm fixedProspectId={p.id} /></div>}
+          <Section title={`Visits (${p.visits.length})`} actions={editable && <Link href={`/visits/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">Log visit</Link>}>
             {p.visits.length === 0 ? <p className="text-sm text-slate-500">No visits recorded.</p> : (
               <ul className="divide-y divide-slate-100">
                 {p.visits.map((v) => (
                   <li key={v.id} className="py-2 text-sm">
-                    <span className="font-medium">{formatDate(v.visitDate)}</span> · {v.user.name}{v.purpose && ` · ${v.purpose}`}
-                    {v.outcome && <div className="text-xs text-slate-600">Outcome: {v.outcome}</div>}
-                    {v.notes && <div className="text-xs text-slate-500">{v.notes}</div>}
+                    <Link href={`/visits/${v.id}`} className="font-medium hover:text-brand-600">{formatDate(v.visitDate)} {formatTime(v.checkInAt ?? v.visitDate)}</Link> · {v.visitType} · {v.user.name}
+                    <div className="text-xs text-slate-600">{[v.outcome, v.personMet && `met ${v.personMet}`, v.checkInLat != null ? "GPS ✓" : null, v._count.attachments ? `${v._count.attachments} photos` : null].filter(Boolean).join(" · ")}</div>
                   </li>
                 ))}
               </ul>
             )}
           </Section>
+
+          <Section title={`Meetings (${p.meetings.length})`} actions={editable && <Link href={`/meetings/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">Schedule meeting</Link>}>
+            {p.meetings.length === 0 ? <p className="text-sm text-slate-500">No meetings yet.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {p.meetings.map((m) => (
+                  <li key={m.id} className="py-2 text-sm">
+                    <Link href={`/meetings/${m.id}`} className="font-medium hover:text-brand-600">{m.title}</Link>
+                    <div className="text-xs text-slate-500">{formatDateTime(m.scheduledAt)} · {m.status}{m.outcome && ` · ${m.outcome}`} · {m.owner.name}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title={`Opportunities (${p.opportunities.length})`} actions={editable && <Link href={`/opportunities/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">New opportunity</Link>}>
+            {p.opportunities.length === 0 ? <p className="text-sm text-slate-500">No opportunities yet.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {p.opportunities.map((o) => (
+                  <li key={o.id} className="flex justify-between gap-2 py-2 text-sm">
+                    <div>
+                      <Link href={`/opportunities/${o.id}`} className="font-medium hover:text-brand-600">{o.name}</Link>
+                      <div className="text-xs text-slate-500">{o.oppId} · {o.stage} · {o.owner.name}{o.expectedCloseDate && ` · close ${formatDate(o.expectedCloseDate)}`}</div>
+                    </div>
+                    <span className="font-medium tabular-nums">{formatINR(o.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title={`Documents & photos (${p.attachments.length})`}>
+            {editable && <div className="mb-4"><UploadForm prospectId={p.id} /></div>}
+            <AttachmentGallery files={p.attachments} />
+          </Section>
         </div>
 
         <div className="space-y-6">
+          <CompletenessMeter p={{ ...p, contactsCount: p.contacts.length }} editHref={editable ? `/prospects/${p.id}/edit` : undefined} />
+          <Section title="Location">
+            <LocationCard p={p} />
+          </Section>
           {editable && (
             <Section title="Change status">
               <StatusChangeForm prospectId={p.id} currentStageId={p.stageId} stages={stages} />

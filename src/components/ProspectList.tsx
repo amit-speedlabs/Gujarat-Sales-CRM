@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { PRIORITIES } from "@/lib/constants";
+import { BOARDS, SIZE_BANDS, sizeBandRange } from "@/lib/school-profile";
 import { STATES } from "@/lib/geo";
 import { formatDate, formatINR } from "@/lib/format";
 import { Empty, PriorityBadge, StageBadge } from "./ui";
@@ -24,13 +25,16 @@ export async function ProspectList({
     AND: [
       baseWhere,
       { isActive: true },
-      q ? { OR: [{ schoolName: { contains: q } }, { crmId: { contains: q } }, { city: { contains: q } }, { principalName: { contains: q } }, { phone: { contains: q } }] } : {},
+      q ? { OR: [{ schoolName: { contains: q, mode: "insensitive" } }, { crmId: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }, { principalName: { contains: q, mode: "insensitive" } }, { phone: { contains: q, mode: "insensitive" } }] } : {},
       params.stage ? { stageId: params.stage } : {},
       params.priority ? { priority: params.priority } : {},
       params.state ? { state: params.state } : {},
-      params.city ? { city: { contains: params.city } } : {},
+      params.city ? { city: { contains: params.city, mode: "insensitive" } } : {},
       params.owner ? { assignedToId: params.owner } : {},
       params.programme ? { programmes: { some: { programmeId: params.programme } } } : {},
+      params.board ? { category: params.board === "Not set" ? null : params.board } : {},
+      params.size && sizeBandRange(params.size) ? { studentCount: sizeBandRange(params.size)! } : {},
+      params.district ? { district: params.district } : {},
     ],
   };
   const page = Math.max(1, Number(params.page) || 1);
@@ -59,7 +63,7 @@ export async function ProspectList({
 
   return (
     <div className="space-y-4">
-      <form className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-7" method="get">
+      <form className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-9" method="get">
         <input name="q" defaultValue={q} placeholder="Search school, CRM ID, city, phone…" className="input col-span-2 sm:col-span-3 lg:col-span-2" />
         <select name="stage" defaultValue={params.stage ?? ""} className="input">
           <option value="">All stages</option>
@@ -77,6 +81,15 @@ export async function ProspectList({
           <option value="">All states</option>
           {STATES.map((s) => <option key={s}>{s}</option>)}
         </select>
+        <select name="board" defaultValue={params.board ?? ""} className="input">
+          <option value="">All boards</option>
+          {BOARDS.map((b) => <option key={b}>{b}</option>)}
+        </select>
+        <select name="size" defaultValue={params.size ?? ""} className="input">
+          <option value="">Any size</option>
+          {SIZE_BANDS.map((b) => <option key={b.label} value={b.label}>{b.label} students</option>)}
+        </select>
+        {params.district && <input type="hidden" name="district" value={params.district} />}
         {showOwnerFilter && owners ? (
           <select name="owner" defaultValue={params.owner ?? ""} className="input">
             <option value="">All salespeople</option>
@@ -85,7 +98,7 @@ export async function ProspectList({
         ) : (
           <input name="city" defaultValue={params.city} placeholder="City" className="input" />
         )}
-        <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-7 lg:justify-end">
+        <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-9 lg:justify-end">
           <Link href={basePath} className="btn-ghost">Clear</Link>
           <button className="btn-secondary">Apply filters</button>
         </div>
@@ -130,7 +143,7 @@ export async function ProspectList({
                   <tr key={p.id} className="hover:bg-slate-50">
                     <td className="td">
                       <Link href={`/prospects/${p.id}`} className="font-medium text-slate-900 hover:text-brand-600">{p.schoolName}</Link>
-                      <div className="text-xs text-slate-500">{p.crmId}{p.category ? ` · ${p.category}` : ""}</div>
+                      <div className="text-xs text-slate-500">{p.crmId}{p.category ? ` · ${p.category}` : ""}{p.studentCount ? ` · ${p.studentCount.toLocaleString("en-IN")} students` : ""}</div>
                     </td>
                     <td className="td">{[p.city, p.district !== p.city ? p.district : null].filter(Boolean).join(", ")}<div className="text-xs text-slate-500">{p.state}</div></td>
                     <td className="td"><StageBadge name={p.stage.name} color={p.stage.color} /></td>

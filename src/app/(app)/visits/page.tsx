@@ -1,53 +1,111 @@
 import Link from "next/link";
-import { PageHeader, PendingSpec, Section, Empty } from "@/components/ui";
-import { VisitForm } from "@/components/ProspectActions";
+import { PageHeader, Section, Empty, StatCard } from "@/components/ui";
+import { RangeFilter } from "@/components/RangeFilter";
+import { Icon } from "@/components/Icon";
 import { getScope } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/roles";
-import { prospectScopeWhere } from "@/lib/scope";
-import { formatDate } from "@/lib/format";
+import { activityScopeWhere } from "@/lib/scope";
+import { formatDate, formatTime, mapsLink, resolveRange } from "@/lib/format";
+import { getVisibleOwners } from "@/server/queries";
 
-export default async function VisitsPage() {
+type P = { from?: string; to?: string; owner?: string };
+
+export default async function VisitsPage({ searchParams }: { searchParams: Promise<P> }) {
+  const params = await searchParams;
   const { user, scopeUser, teamIds } = await getScope();
-  const canLog = can(user.role, "prospects.edit");
-  const [visits, schools] = await Promise.all([
+  const isManager = can(user.role, "team.view") || can(user.role, "prospects.viewAll");
+  const range = resolveRange(params, isManager ? "today" : "week");
+  const where = {
+    AND: [
+      activityScopeWhere(scopeUser, teamIds, "userId"),
+      { visitDate: { gte: range.start, lte: range.end } },
+      params.owner ? { userId: params.owner } : {},
+    ],
+  };
+  const [visits, owners] = await Promise.all([
     prisma.visit.findMany({
-      where: can(user.role, "prospects.viewAll") ? {} : { userId: { in: teamIds } },
-      orderBy: { visitDate: "desc" }, take: 100,
-      include: { prospect: { select: { id: true, schoolName: true, city: true } }, user: { select: { name: true } } },
+      where, orderBy: { visitDate: "desc" }, take: 500,
+      include: {
+        prospect: { select: { id: true, schoolName: true, city: true } },
+        user: { select: { id: true, name: true } },
+        _count: { select: { attachments: true } },
+      },
     }),
-    canLog
-      ? prisma.prospect.findMany({ where: { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] }, select: { id: true, schoolName: true, city: true }, orderBy: { schoolName: "asc" } })
-      : Promise.resolve([]),
+    isManager ? getVisibleOwners(scopeUser, teamIds) : Promise.resolve([]),
   ]);
+
+  const schools = new Set(visits.map((v) => v.prospect.id)).size;
+  const gps = visits.filter((v) => v.checkInLat != null).length;
+  const byPerson = new Map<string, { name: string; visits: number; schools: Set<string>; gps: number; photos: number }>();
+  for (const v of visits) {
+    const r = byPerson.get(v.user.id) ?? { name: v.user.name, visits: 0, schools: new Set(), gps: 0, photos: 0 };
+    r.visits++; r.schools.add(v.prospect.id); if (v.checkInLat != null) r.gps++; r.photos += v._count.attachments;
+    byPerson.set(v.user.id, r);
+  }
+
   return (
     <>
-      <PageHeader title="Daily Visits" subtitle="School visits by you and your team" />
-      <PendingSpec module="Daily Visits">Basic visit logging works today (date, school, purpose, outcome, notes). Check-in, photos, GPS and the full visit form will follow PRD section 5.</PendingSpec>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {canLog && (
-          <Section title="Log a visit">
-            <VisitForm prospects={schools.map((s) => ({ id: s.id, label: `${s.schoolName}${s.city ? ` (${s.city})` : ""}` }))} />
-          </Section>
-        )}
-        <div className={canLog ? "lg:col-span-2" : "lg:col-span-3"}>
-          <Section title="Recent visits">
-            {visits.length === 0 ? <Empty>No visits recorded yet.</Empty> : (
-              <ul className="divide-y divide-slate-100">
-                {visits.map((v) => (
-                  <li key={v.id} className="py-2.5 text-sm">
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <Link href={`/prospects/${v.prospect.id}`} className="font-medium hover:text-brand-600">{v.prospect.schoolName}</Link>
-                      <span className="text-xs text-slate-500">{formatDate(v.visitDate)} · {v.user.name}</span>
-                    </div>
-                    <div className="text-xs text-slate-600">{[v.purpose, v.outcome].filter(Boolean).join(" · ")}</div>
-                  </li>
-                ))}
-              </ul>
-            )}
+      <PageHeader title="Daily Visits" subtitle={isManager ? "School visits by your team" : "Your school visits"}
+        actions={can(user.role, "prospects.edit") && <Link href="/visits/new" className="btn-primary"><Icon name="plus" /> Log visit</Link>} />
+      <RangeFilter basePath="/visits" from={range.from} to={range.to} owner={params.owner} owners={isManager ? owners : undefined} />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Visits" value={visits.length} />
+        <StatCard label="Schools covered" value={schools} />
+        <StatCard label="GPS verified" value={visits.length ? `${Math.round((gps / visits.length) * 100)}%` : "—"} hint={`${gps} of ${visits.length}`} />
+        <StatCard label="Photos" value={visits.reduce((a, v) => a + v._count.attachments, 0)} />
+      </div>
+
+      {isManager && byPerson.size > 0 && (
+        <div className="mb-6">
+          <Section title="By salesperson">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead><tr><th className="th">Salesperson</th><th className="th text-right">Visits</th><th className="th text-right">Schools</th><th className="th text-right">GPS check-ins</th><th className="th text-right">Photos</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {[...byPerson.entries()].sort((a, b) => b[1].visits - a[1].visits).map(([id, r]) => (
+                    <tr key={id}>
+                      <td className="td"><Link className="hover:text-brand-600" href={`/visits?from=${range.from}&to=${range.to}&owner=${id}`}>{r.name}</Link></td>
+                      <td className="td text-right tabular-nums">{r.visits}</td>
+                      <td className="td text-right tabular-nums">{r.schools.size}</td>
+                      <td className="td text-right tabular-nums">{r.gps}</td>
+                      <td className="td text-right tabular-nums">{r.photos}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Section>
         </div>
-      </div>
+      )}
+
+      <Section title="Visits">
+        {visits.length === 0 ? <Empty>No visits in this period.</Empty> : (
+          <ul className="divide-y divide-slate-100">
+            {visits.map((v) => {
+              const map = mapsLink(v.checkInLat, v.checkInLng);
+              return (
+                <li key={v.id} className="py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <Link href={`/visits/${v.id}`} className="font-medium hover:text-brand-600">{v.prospect.schoolName}</Link>
+                      <span className="text-xs text-slate-500"> · {v.prospect.city}</span>
+                      <div className="text-xs text-slate-600">{v.visitType} · {v.outcome ?? "No outcome"}{v.personMet ? ` · met ${v.personMet}` : ""}</div>
+                    </div>
+                    <div className="text-right text-xs text-slate-500">
+                      {formatDate(v.visitDate)} {formatTime(v.checkInAt ?? v.visitDate)}{isManager && ` · ${v.user.name}`}
+                      <div className="mt-0.5 flex justify-end gap-2">
+                        {map ? <a href={map} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">GPS ✓</a> : <span className="text-amber-700">No GPS</span>}
+                        {v._count.attachments > 0 && <span>{v._count.attachments} photo{v._count.attachments > 1 ? "s" : ""}</span>}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
     </>
   );
 }

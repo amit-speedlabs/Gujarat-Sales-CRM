@@ -49,7 +49,8 @@ export async function saveUser(_prev: UserFormState | undefined, formData: FormD
     name, email, role, managerId, states,
     phone: str(formData.get("phone")),
     isActive: formData.get("isActive") === "on",
-    ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}),
+    // A password set by an admin is temporary: the user must choose their own at next sign-in.
+    ...(password ? { passwordHash: await bcrypt.hash(password, 10), mustChangePassword: true } : {}),
   };
   if (id) {
     if (id === actor.id && !data.isActive) return { error: "You cannot deactivate your own account." };

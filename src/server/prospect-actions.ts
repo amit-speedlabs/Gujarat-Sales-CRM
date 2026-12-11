@@ -10,7 +10,8 @@ import { audit } from "@/lib/audit";
 import { can } from "@/lib/roles";
 import { assignableUserIds, canEditProspect, canViewProspect } from "@/lib/scope";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateInput } from "@/lib/duplicates";
-import { GRADES, PRIORITIES } from "@/lib/constants";
+import { GRADES, PRIORITIES, TASK_PRIORITIES } from "@/lib/constants";
+import { FACILITIES, parseMapsCoordinates } from "@/lib/school-profile";
 import { num, str } from "@/lib/format";
 import { nextCrmId } from "./crm-id";
 
@@ -36,7 +37,7 @@ export async function checkDuplicates(input: DuplicateInput, excludeId?: string)
   const or: Prisma.ProspectWhereInput[] = [];
   if (firstToken.length >= 3) or.push({ nameKey: { contains: firstToken } });
   if (phoneKey(input.phone)) or.push({ phoneKey: phoneKey(input.phone) });
-  if (input.email) or.push({ email: input.email.trim() });
+  if (input.email) or.push({ email: { equals: input.email.trim(), mode: "insensitive" } });
   if (input.affiliationNo) or.push({ affiliationNo: input.affiliationNo.trim() });
   if (input.pinCode) or.push({ pinCode: input.pinCode.trim() });
   if (!or.length) return [];
@@ -72,7 +73,7 @@ export type SaveProspectState = {
   duplicates?: DuplicateView[];
 };
 
-type ContactInput = { name: string; designation?: string; phone?: string; email?: string };
+type ContactInput = { name: string; designation?: string; department?: string; phone?: string; email?: string; isDecisionMaker?: boolean };
 
 export async function saveProspect(_prev: SaveProspectState | undefined, formData: FormData): Promise<SaveProspectState> {
   const { user, scopeUser, teamIds } = await getScope();
@@ -91,7 +92,12 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
 
   let contacts: ContactInput[] = [];
   try {
-    contacts = (JSON.parse(String(formData.get("contacts") ?? "[]")) as ContactInput[]).filter((c) => c.name?.trim());
+    contacts = (JSON.parse(String(formData.get("contacts") ?? "[]")) as ContactInput[])
+      .filter((c) => c.name?.trim())
+      .map((c) => ({
+        name: c.name.trim(), designation: c.designation?.trim() || undefined, department: c.department?.trim() || undefined,
+        phone: c.phone?.trim() || undefined, email: c.email?.trim() || undefined, isDecisionMaker: !!c.isDecisionMaker,
+      }));
   } catch {
     return { error: "Could not read the contacts list." };
   }
@@ -107,8 +113,18 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
   const reportingManagerId =
     str(formData.get("reportingManagerId")) ?? allUsers.find((u) => u.id === assignedToId)?.managerId ?? null;
 
-  const lat = num(formData.get("latitude"));
-  const lng = num(formData.get("longitude"));
+  // Coordinates typed in win; otherwise take them from a pasted Google Maps link.
+  const mapsUrl = str(formData.get("mapsUrl"));
+  const fromLink = parseMapsCoordinates(mapsUrl);
+  const lat = num(formData.get("latitude")) ?? fromLink?.lat ?? null;
+  const lng = num(formData.get("longitude")) ?? fromLink?.lng ?? null;
+  const int = (k: string) => { const n = num(formData.get(k)); return n == null ? null : Math.max(0, Math.round(n)); };
+  let feeMin = int("feeMin");
+  let feeMax = int("feeMax");
+  if (feeMin != null && feeMax != null && feeMin > feeMax) [feeMin, feeMax] = [feeMax, feeMin];
+  const establishedYear = int("establishedYear");
+  if (establishedYear != null && (establishedYear < 1800 || establishedYear > new Date().getFullYear()))
+    return { fieldErrors: { establishedYear: "Enter a year like 1998" }, error: "Please fix the highlighted fields." };
   const data = {
     schoolName: schoolName!,
     nameKey: normaliseName(schoolName!),
@@ -127,8 +143,8 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     area: str(formData.get("area")),
     latitude: lat,
     longitude: lng,
-    mapsUrl: str(formData.get("mapsUrl")),
-    studentCount: num(formData.get("studentCount")),
+    mapsUrl,
+    studentCount: int("studentCount"),
     branchCount: num(formData.get("branchCount")),
     grades: grades.join(","),
     affiliationNo: str(formData.get("affiliationNo")),
@@ -139,6 +155,13 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     coordinatorName: str(formData.get("coordinatorName")),
     coordinatorPhone: str(formData.get("coordinatorPhone")),
     coordinatorEmail: str(formData.get("coordinatorEmail")),
+    mediumOfInstruction: str(formData.get("mediumOfInstruction")),
+    establishedYear,
+    teacherCount: int("teacherCount"),
+    feeMin,
+    feeMax,
+    facilities: formData.getAll("facilities").map(String).filter((f) => FACILITIES.includes(f)).join(","),
+    currentPartners: str(formData.get("currentPartners")),
     leadSourceId: str(formData.get("leadSourceId")),
     channelId: str(formData.get("channelId")),
     assignedToId,
@@ -282,7 +305,8 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
     "category", "schoolType", "website", "email", "phone", "phoneKey", "address", "pinCode", "state", "district",
     "city", "area", "latitude", "longitude", "mapsUrl", "studentCount", "branchCount", "affiliationNo",
     "managementName", "principalName", "principalPhone", "principalEmail", "coordinatorName", "coordinatorPhone",
-    "coordinatorEmail", "leadSourceId", "channelId", "assignedToId", "reportingManagerId", "estimatedPotential",
+    "coordinatorEmail", "mediumOfInstruction", "establishedYear", "teacherCount", "feeMin", "feeMax", "currentPartners",
+    "leadSourceId", "channelId", "assignedToId", "reportingManagerId", "estimatedPotential",
     "programmeOther",
   ] as const;
   const fill: Record<string, unknown> = {};
@@ -294,6 +318,7 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
     }
   }
   if (!primary.grades && dup.grades) fill.grades = dup.grades;
+  if (dup.facilities) fill.facilities = [...new Set([...primary.facilities.split(","), ...dup.facilities.split(",")].filter(Boolean))].join(",");
   if (dup.remarks)
     fill.remarks = [primary.remarks, `[Merged from ${dup.crmId}] ${dup.remarks}`].filter(Boolean).join("\n");
 
@@ -324,24 +349,45 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
 }
 
 export async function addFollowUp(_prev: SimpleState | undefined, formData: FormData): Promise<SimpleState> {
-  const prospectId = String(formData.get("prospectId"));
+  const prospectId = String(formData.get("prospectId") ?? "");
   const ctx = await loadEditable(prospectId);
-  if (!ctx) return { error: "You cannot add follow-ups to this prospect." };
+  if (!ctx) return { error: "Choose a school you can work on." };
   const title = str(formData.get("title"));
   const due = str(formData.get("dueAt"));
   if (!title || !due) return { error: "Title and due date are required." };
+  // Managers may assign the task to anyone in their team; others get it themselves
+  // (or the school's owner when adding from the school page).
+  let assignedToId = str(formData.get("assignedToId")) ?? ctx.prospect.assignedToId ?? ctx.user.id;
+  if (assignedToId !== ctx.user.id && assignedToId !== ctx.prospect.assignedToId &&
+      !(can(ctx.user.role, "prospects.assign") && ctx.teamIds.includes(assignedToId))) assignedToId = ctx.user.id;
+  const priority = str(formData.get("priority")) ?? "Normal";
   await prisma.followUp.create({
     data: {
-      prospectId,
-      title,
+      prospectId, title, priority: TASK_PRIORITIES.includes(priority) ? priority : "Normal",
       type: str(formData.get("type")) ?? "Call",
       notes: str(formData.get("notes")),
       dueAt: new Date(due),
-      assignedToId: ctx.prospect.assignedToId ?? ctx.user.id,
+      assignedToId,
       createdById: ctx.user.id,
     },
   });
   revalidatePath(`/prospects/${prospectId}`);
+  revalidatePath("/followups");
+  return { ok: true };
+}
+
+export async function rescheduleFollowUp(_prev: SimpleState | undefined, formData: FormData): Promise<SimpleState> {
+  const { scopeUser, teamIds } = await getScope();
+  const id = String(formData.get("id"));
+  const due = str(formData.get("dueAt"));
+  if (!due) return { error: "Pick a new date." };
+  const f = await prisma.followUp.findUnique({ where: { id }, include: { prospect: true } });
+  if (!f || f.status !== "Open" || !canEditProspect(scopeUser, teamIds, f.prospect)) return { error: "Cannot reschedule this task." };
+  const note = str(formData.get("note"));
+  await prisma.followUp.update({
+    where: { id },
+    data: { dueAt: new Date(due), notes: [f.notes, `Rescheduled from ${f.dueAt.toISOString().slice(0, 16)}${note ? `: ${note}` : ""}`].filter(Boolean).join("\n") },
+  });
   revalidatePath("/followups");
   return { ok: true };
 }
@@ -356,25 +402,4 @@ export async function setFollowUpStatus(formData: FormData) {
   await prisma.followUp.update({ where: { id }, data: { status, completedAt: status === "Done" ? new Date() : null } });
   revalidatePath("/followups");
   revalidatePath(`/prospects/${f.prospectId}`);
-}
-
-export async function logVisit(_prev: SimpleState | undefined, formData: FormData): Promise<SimpleState> {
-  const prospectId = String(formData.get("prospectId") ?? "");
-  const ctx = await loadEditable(prospectId);
-  if (!ctx) return { error: "Choose a school you have access to." };
-  const date = str(formData.get("visitDate"));
-  if (!date) return { error: "Visit date is required." };
-  await prisma.visit.create({
-    data: {
-      prospectId,
-      userId: ctx.user.id,
-      visitDate: new Date(date),
-      purpose: str(formData.get("purpose")),
-      outcome: str(formData.get("outcome")),
-      notes: str(formData.get("notes")),
-    },
-  });
-  revalidatePath("/visits");
-  revalidatePath(`/prospects/${prospectId}`);
-  return { ok: true };
 }

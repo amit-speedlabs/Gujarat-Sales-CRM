@@ -1,4 +1,7 @@
-export const SCHOOL_CATEGORIES = ["CBSE", "ICSE", "State Board", "IB", "Cambridge", "Other"];
+import { BOARDS } from "./school-profile";
+
+/** School boards ("category" in the PRD). */
+export const SCHOOL_CATEGORIES = BOARDS;
 export const SCHOOL_TYPES = ["Private", "Government", "Semi-Government", "Trust-managed", "Chain School"];
 export const PRIORITIES = ["Hot", "Warm", "Cold"] as const;
 export const GRADES = [
@@ -23,8 +26,6 @@ export const DEFAULT_STAGES: { name: string; color: string; isWon?: boolean; isC
   { name: "Not Interested", color: "rose", isClosed: true },
 ];
 
-/** Stages counted as live opportunities until the Opportunities spec arrives. */
-export const OPPORTUNITY_STAGES = ["Interested", "Proposal Shared", "Negotiation", "Decision Pending"];
 
 export const DEFAULT_LEAD_SOURCES = [
   "Direct Visit", "Website", "Referral", "Cold Calling", "Exhibition / Event",
@@ -66,4 +67,37 @@ export const PRIORITY_COLORS: Record<string, string> = {
   Hot: "bg-rose-50 text-rose-700 ring-rose-200",
   Warm: "bg-amber-50 text-amber-800 ring-amber-200",
   Cold: "bg-sky-50 text-sky-700 ring-sky-200",
+};
+
+// ---- Daily visits ----
+export const VISIT_TYPES = [
+  "First Visit / Introduction", "Follow-up Visit", "Product Demo", "Proposal Discussion",
+  "Negotiation", "Relationship Visit", "Training / Onboarding", "Payment / Documentation", "Other",
+];
+export const VISIT_OUTCOMES = [
+  "Positive - interested", "Meeting scheduled", "Proposal requested", "Decision maker unavailable",
+  "Call back later", "Not interested", "School closed", "Other",
+];
+
+// ---- Meetings ----
+export const MEETING_TYPES = [
+  "Introductory", "Product Demo", "Proposal Discussion", "Negotiation", "Management Meeting",
+  "Review / Escalation", "Teacher Training", "Onboarding", "Other",
+];
+export const MEETING_MODES = ["In-person", "Online", "Phone"];
+export const MEETING_OUTCOMES = [
+  "Positive - next step agreed", "Proposal requested", "Needs more information", "Decision pending",
+  "Deal agreed", "Not interested", "Rescheduled", "Other",
+];
+
+export const TASK_PRIORITIES = ["High", "Normal", "Low"];
+
+// Mapping from activities to the prospect sales stage they imply (forward-only).
+export const STAGE_FOR = {
+  visit: "Contact Attempted",
+  connected: "Connected",
+  meetingScheduled: "Meeting Scheduled",
+  meetingCompleted: "Meeting Completed",
+  opportunity: "Interested",
+  won: "Won / Converted",
 };

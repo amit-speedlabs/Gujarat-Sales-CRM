@@ -12,7 +12,8 @@ const COMPARE: [string, string][] = [
   ["phone", "Phone"], ["email", "Email"], ["affiliationNo", "Affiliation no."], ["address", "Address"],
   ["pinCode", "PIN"], ["state", "State"], ["district", "District"], ["city", "City"], ["area", "Area"],
   ["principalName", "Principal"], ["principalPhone", "Principal phone"], ["coordinatorName", "Coordinator"],
-  ["studentCount", "Students"], ["estimatedPotential", "Potential"],
+  ["studentCount", "Students"], ["feeMin", "Fee from"], ["feeMax", "Fee to"], ["mediumOfInstruction", "Medium"],
+  ["estimatedPotential", "Potential"],
 ];
 
 export default async function MergePage({
@@ -34,7 +35,7 @@ export default async function MergePage({
   const detected = await checkDuplicates(primary, primary.id);
   const searched = q
     ? await prisma.prospect.findMany({
-        where: { isActive: true, NOT: { id }, OR: [{ crmId: { contains: q } }, { schoolName: { contains: q } }] },
+        where: { isActive: true, NOT: { id }, OR: [{ crmId: { contains: q, mode: "insensitive" } }, { schoolName: { contains: q, mode: "insensitive" } }] },
         take: 10, include: { stage: true },
       })
     : [];

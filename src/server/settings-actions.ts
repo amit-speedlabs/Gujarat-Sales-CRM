@@ -53,3 +53,12 @@ export async function updateMasterItem(formData: FormData) {
   }
   revalidatePath("/settings");
 }
+
+export async function saveApprovalThreshold(formData: FormData) {
+  const user = await requirePermission("settings.manage");
+  const n = Number(String(formData.get("threshold") ?? "").replace(/[,₹\s]/g, ""));
+  if (!Number.isFinite(n) || n < 0) return;
+  await prisma.setting.upsert({ where: { key: "opportunity.approvalThreshold" }, create: { key: "opportunity.approvalThreshold", value: String(n) }, update: { value: String(n) } });
+  await audit(prisma, user.id, "update", "Setting", "opportunity.approvalThreshold", { value: n });
+  revalidatePath("/settings");
+}
