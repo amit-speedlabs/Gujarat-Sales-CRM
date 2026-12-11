@@ -11,21 +11,29 @@ import { isRole } from "@/lib/roles";
 import { collectTeamIds } from "@/lib/scope";
 import { STATES } from "@/lib/geo";
 import { str } from "@/lib/format";
+import { checkEmail, checkPhone } from "@/lib/contact-validation";
 
-export type UserFormState = { error?: string };
+export type UserFormState = { error?: string; fieldErrors?: Record<string, string> };
 
 const schema = z.object({
   name: z.string().min(2, "Name is required"),
-  email: z.string().email("Enter a valid email"),
+  email: z.string().min(1, "Email is required"),
   role: z.string().refine(isRole, "Choose a role"),
 });
 
 export async function saveUser(_prev: UserFormState | undefined, formData: FormData): Promise<UserFormState> {
   const actor = await requirePermission("users.manage");
   const id = str(formData.get("id"));
+  const emailCheck = checkEmail(str(formData.get("email")));
+  const phoneCheck = checkPhone(str(formData.get("phone")));
+  const fieldErrors: Record<string, string> = {};
+  if (!emailCheck.ok) fieldErrors.email = emailCheck.error;
+  else if (!emailCheck.value) fieldErrors.email = "Email is required";
+  if (!phoneCheck.ok) fieldErrors.phone = phoneCheck.error;
+  if (Object.keys(fieldErrors).length) return { fieldErrors, error: Object.values(fieldErrors)[0] };
   const parsed = schema.safeParse({
     name: str(formData.get("name")) ?? "",
-    email: (str(formData.get("email")) ?? "").toLowerCase(),
+    email: emailCheck.ok ? emailCheck.value ?? "" : "",
     role: str(formData.get("role")) ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -43,11 +51,11 @@ export async function saveUser(_prev: UserFormState | undefined, formData: FormD
   if (password && password.length < 8) return { error: "Password must be at least 8 characters." };
 
   const clash = await prisma.user.findUnique({ where: { email } });
-  if (clash && clash.id !== id) return { error: "Another user already has this email." };
+  if (clash && clash.id !== id) return { error: "Another user already has this email.", fieldErrors: { email: "Another user already has this email" } };
 
   const data = {
     name, email, role, managerId, states,
-    phone: str(formData.get("phone")),
+    phone: phoneCheck.ok ? phoneCheck.value : null,
     isActive: formData.get("isActive") === "on",
     // A password set by an admin is temporary: the user must choose their own at next sign-in.
     ...(password ? { passwordHash: await bcrypt.hash(password, 10), mustChangePassword: true } : {}),

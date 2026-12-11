@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getScope } from "@/lib/auth";
@@ -14,6 +13,7 @@ import { GRADES, PRIORITIES, TASK_PRIORITIES } from "@/lib/constants";
 import { FACILITIES, parseMapsCoordinates } from "@/lib/school-profile";
 import { num, str } from "@/lib/format";
 import { nextCrmId } from "./crm-id";
+import { checkProspectContacts } from "@/lib/contact-validation";
 
 export type DuplicateView = {
   id: string;
@@ -65,8 +65,6 @@ export async function checkDuplicates(input: DuplicateInput, excludeId?: string)
     });
 }
 
-const optionalEmail = z.string().email("Enter a valid email").nullable();
-
 export type SaveProspectState = {
   error?: string;
   fieldErrors?: Record<string, string>;
@@ -82,25 +80,29 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
   const schoolName = str(formData.get("schoolName"));
   const fieldErrors: Record<string, string> = {};
   if (!schoolName) fieldErrors.schoolName = "School name is required";
-  for (const key of ["email", "principalEmail", "coordinatorEmail"]) {
-    const r = optionalEmail.safeParse(str(formData.get(key)));
-    if (!r.success) fieldErrors[key] = r.error.issues[0].message;
-  }
   const priority = str(formData.get("priority")) ?? "Warm";
   if (!(PRIORITIES as readonly string[]).includes(priority)) fieldErrors.priority = "Invalid priority";
-  if (Object.keys(fieldErrors).length) return { fieldErrors, error: "Please fix the highlighted fields." };
 
-  let contacts: ContactInput[] = [];
+  let rawContacts: ContactInput[] = [];
   try {
-    contacts = (JSON.parse(String(formData.get("contacts") ?? "[]")) as ContactInput[])
-      .filter((c) => c.name?.trim())
+    // Unnamed rows are dropped below; they stay in the list here so error positions match the form.
+    rawContacts = (JSON.parse(String(formData.get("contacts") ?? "[]")) as ContactInput[])
       .map((c) => ({
-        name: c.name.trim(), designation: c.designation?.trim() || undefined, department: c.department?.trim() || undefined,
+        name: c.name?.trim() ?? "", designation: c.designation?.trim() || undefined, department: c.department?.trim() || undefined,
         phone: c.phone?.trim() || undefined, email: c.email?.trim() || undefined, isDecisionMaker: !!c.isDecisionMaker,
       }));
   } catch {
     return { error: "Could not read the contacts list." };
   }
+  // Phones must be Indian mobiles or landlines with STD code; emails must be well formed. Both are saved in one standard format.
+  const checked = checkProspectContacts((k) => str(formData.get(k)), rawContacts);
+  for (const [k, msg] of Object.entries(checked.errors)) {
+    const m = k.match(/^contacts\.(\d+)\./);
+    if (!m || rawContacts[Number(m[1])].name) fieldErrors[k] = msg;
+  }
+  if (Object.keys(fieldErrors).length) return { fieldErrors, error: "Please fix the highlighted fields." };
+  const contacts = (checked.contacts as ContactInput[]).filter((c) => c.name);
+  const cv = checked.values;
 
   const programmeIds = formData.getAll("programmes").map(String);
   const grades = formData.getAll("grades").map(String).filter((g) => GRADES.includes(g));
@@ -131,9 +133,9 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     category: str(formData.get("category")),
     schoolType: str(formData.get("schoolType")),
     website: str(formData.get("website")),
-    email: str(formData.get("email")),
-    phone: str(formData.get("phone")),
-    phoneKey: phoneKey(str(formData.get("phone"))),
+    email: cv.email,
+    phone: cv.phone,
+    phoneKey: phoneKey(cv.phone),
     address: str(formData.get("address")),
     pinCode: str(formData.get("pinCode")),
     country: str(formData.get("country")) ?? "India",
@@ -150,11 +152,11 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     affiliationNo: str(formData.get("affiliationNo")),
     managementName: str(formData.get("managementName")),
     principalName: str(formData.get("principalName")),
-    principalPhone: str(formData.get("principalPhone")),
-    principalEmail: str(formData.get("principalEmail")),
+    principalPhone: cv.principalPhone,
+    principalEmail: cv.principalEmail,
     coordinatorName: str(formData.get("coordinatorName")),
-    coordinatorPhone: str(formData.get("coordinatorPhone")),
-    coordinatorEmail: str(formData.get("coordinatorEmail")),
+    coordinatorPhone: cv.coordinatorPhone,
+    coordinatorEmail: cv.coordinatorEmail,
     mediumOfInstruction: str(formData.get("mediumOfInstruction")),
     establishedYear,
     teacherCount: int("teacherCount"),
