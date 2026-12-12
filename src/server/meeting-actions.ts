@@ -10,6 +10,7 @@ import { num, str } from "@/lib/format";
 import { MEETING_MODES, MEETING_OUTCOMES, MEETING_TYPES, STAGE_FOR } from "@/lib/constants";
 import { advanceStage } from "./stage";
 import { saveUploads, validateUpload } from "./storage";
+import { MAX_PHOTOS_PER_ENTRY } from "@/lib/upload-limits";
 import { getEditableProspect } from "./queries";
 
 type State = { error?: string; ok?: boolean; message?: string };
@@ -64,6 +65,7 @@ export async function completeMeeting(_prev: State | undefined, fd: FormData): P
   if (!outcome || !MEETING_OUTCOMES.includes(outcome)) return { error: "Choose the meeting outcome." };
   if (!minutes) return { error: "Add the discussion notes / minutes." };
   const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.filter((f) => f.type.startsWith("image/")).length > MAX_PHOTOS_PER_ENTRY) return { error: `Attach at most ${MAX_PHOTOS_PER_ENTRY} photos.` };
   for (const f of files) {
     const err = validateUpload(f);
     if (err) return { error: err };
@@ -89,6 +91,24 @@ export async function completeMeeting(_prev: State | undefined, fd: FormData): P
   revalidatePath(`/meetings/${m.id}`);
   revalidatePath(`/prospects/${m.prospectId}`);
   return { ok: true, message: "Meeting outcome saved." };
+}
+
+export async function addMeetingPhotos(_prev: State | undefined, fd: FormData): Promise<State> {
+  const ctx = await loadMeeting(String(fd.get("id")));
+  if (!ctx?.editable || ctx.meeting.status === "Cancelled") return { error: "You cannot add photos to this meeting." };
+  const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return { error: "Take or choose at least one photo." };
+  if (files.length > MAX_PHOTOS_PER_ENTRY) return { error: `Add up to ${MAX_PHOTOS_PER_ENTRY} photos at a time.` };
+  for (const f of files) {
+    if (!f.type.startsWith("image/")) return { error: `${f.name} is not a photo.` };
+    const err = validateUpload(f);
+    if (err) return { error: err };
+  }
+  const { meeting: m, user } = ctx;
+  const n = await prisma.$transaction((tx) => saveUploads(tx, files, { prospectId: m.prospectId, uploadedById: user.id, meetingId: m.id }));
+  revalidatePath(`/meetings/${m.id}`);
+  revalidatePath(`/prospects/${m.prospectId}`);
+  return { ok: true, message: n === 1 ? "Photo saved." : `${n} photos saved.` };
 }
 
 export async function rescheduleMeeting(_prev: State | undefined, fd: FormData): Promise<State> {

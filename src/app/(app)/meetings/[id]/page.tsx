@@ -9,8 +9,9 @@ import { can } from "@/lib/roles";
 import { canEditProspect, canViewProspect } from "@/lib/scope";
 import { FOLLOWUP_TYPES, MEETING_OUTCOMES } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
-import { cancelMeeting, completeMeeting, rescheduleMeeting, reviewMeeting } from "@/server/meeting-actions";
+import { addMeetingPhotos, cancelMeeting, completeMeeting, rescheduleMeeting, reviewMeeting } from "@/server/meeting-actions";
 import { SearchSelect } from "@/components/SearchSelect";
+import { PhotoPicker } from "@/components/PhotoPicker";
 
 export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,7 +20,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       prospect: true, owner: { select: { id: true, name: true } }, reviewedBy: { select: { name: true } },
-      attachments: { include: { uploadedBy: { select: { name: true } } } },
+      attachments: { include: { uploadedBy: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!m || !(teamIds.includes(m.ownerId) || canViewProspect(scopeUser, teamIds, m.prospect))) notFound();
@@ -51,7 +52,19 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
                 <div className="sm:col-span-2"><Field label="Minutes" value={m.minutes && <span className="whitespace-pre-line">{m.minutes}</span>} /></div>
                 <div className="sm:col-span-2"><Field label="Next steps" value={m.nextSteps && <span className="whitespace-pre-line">{m.nextSteps}</span>} /></div>
               </dl>
-              {m.attachments.length > 0 && <div className="mt-4"><AttachmentGallery files={m.attachments} /></div>}
+            </Section>
+          )}
+          {(m.attachments.length > 0 || (editable && m.status === "Completed")) && (
+            <Section title={`Photos & files (${m.attachments.length})`}>
+              <AttachmentGallery files={m.attachments} />
+              {editable && m.status === "Completed" && (
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  <ActionForm action={addMeetingPhotos} submitLabel="Save photos" submitClassName="btn-secondary" pendingLabel="Uploading…">
+                    <input type="hidden" name="id" value={m.id} />
+                    <PhotoPicker name="files" label="Add more photos" />
+                  </ActionForm>
+                </div>
+              )}
             </Section>
           )}
           {m.reviewComment && (
@@ -76,7 +89,8 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
                 <div className="sm:col-span-2"><label className="label">Next steps</label><textarea name="nextSteps" rows={2} className="input" /></div>
                 <div><label className="label">Next follow-up</label><input name="nextFollowUpAt" type="datetime-local" className="input" /></div>
                 <div><label className="label">Follow-up type</label><SearchSelect name="nextFollowUpType" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</SearchSelect></div>
-                <div className="sm:col-span-2"><label className="label">Attach photos or documents</label><input type="file" name="files" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" className="text-sm" /></div>
+                <div className="sm:col-span-2"><PhotoPicker name="files" label="Photos from the meeting" /></div>
+                <div className="sm:col-span-2"><label className="label">Documents (optional)</label><input type="file" name="files" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" className="text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm" /></div>
               </ActionForm>
             </Section>
           )}

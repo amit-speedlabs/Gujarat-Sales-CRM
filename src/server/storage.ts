@@ -4,13 +4,14 @@ import { prisma } from "@/lib/db";
 
 // Files are stored in Postgres (AttachmentData) so the app runs on serverless hosting with no
 // disk. Photos are resized in the browser before upload, so they are typically 200–500 KB.
-// Hosting platforms cap request bodies at about 4.5 MB, hence the per-file limit.
-export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+import { MAX_UPLOAD_LABEL, tooLarge } from "@/lib/upload-limits";
+
+export { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
 const ALLOWED = /^(image\/(jpeg|png|webp|heic|heif|gif)|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|application\/vnd\.ms-(excel|powerpoint))$/;
 
 export function validateUpload(file: File): string | null {
   if (file.size === 0) return null;
-  if (file.size > MAX_UPLOAD_BYTES) return `${file.name} is larger than 4 MB.`;
+  if (tooLarge(file.size)) return `${file.name} must be smaller than ${MAX_UPLOAD_LABEL}.`;
   if (!ALLOWED.test(file.type)) return `${file.name}: only photos, PDF and Office files are allowed.`;
   return null;
 }
