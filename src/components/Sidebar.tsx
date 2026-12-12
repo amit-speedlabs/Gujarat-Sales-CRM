@@ -28,7 +28,7 @@ export function AppShell({
         </div>
         <div>
           <div className="text-sm font-semibold text-white">School Sales CRM</div>
-          <div className="text-[11px] text-slate-400">Gujarat Sales</div>
+          <div className="text-[11px] text-slate-400">STEMLearn.AI</div>
         </div>
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
