@@ -68,7 +68,7 @@ export function Kpi({ label, value, change, hint, href, goodWhenUp = true }: {
   const body = (
     <div className="card h-full p-4 transition hover:border-brand-200">
       <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</div>
+      <div className="mt-1 break-words text-xl font-semibold tabular-nums text-slate-900 sm:text-2xl">{value}</div>
       <div className="mt-1 flex flex-wrap gap-x-2 text-xs">
         {change !== undefined && (
           <span className={tone}>{change == null ? "new vs previous period" : `${change > 0 ? "▲" : change < 0 ? "▼" : "■"} ${Math.abs(change)}% vs previous period`}</span>
@@ -83,7 +83,7 @@ export function Kpi({ label, value, change, hint, href, goodWhenUp = true }: {
 /** Funnel rows: bar = share of all schools, plus step conversion from the stage before. */
 export function Funnel({ rows }: { rows: { label: string; reached: number; ofTotal: number | null; fromPrev: number | null; avgDays?: number | null }[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="scroll-x overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
           <tr><th className="th">Stage</th><th className="th w-1/3">Schools reached</th><th className="th text-right">Reached</th><th className="th text-right">Step conversion</th><th className="th text-right">Avg days in stage</th></tr>

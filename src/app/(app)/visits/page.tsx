@@ -59,7 +59,7 @@ export default async function VisitsPage({ searchParams }: { searchParams: Promi
       {isManager && byPerson.size > 0 && (
         <div className="mb-6">
           <Section title="By salesperson">
-            <div className="overflow-x-auto">
+            <div className="scroll-x overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead><tr><th className="th">Salesperson</th><th className="th text-right">Visits</th><th className="th text-right">Schools</th><th className="th text-right">GPS check-ins</th><th className="th text-right">Photos</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">

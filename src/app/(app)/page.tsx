@@ -135,18 +135,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {tier === "org" && (
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Section title="State-wise">
-            <table className="min-w-full text-sm"><thead><tr><th className="th">State</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
+            <div className="scroll-x overflow-x-auto"><table className="min-w-full text-sm"><thead><tr><th className="th">State</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{byState.sort((a, b) => b._count - a._count).map((s) => {
                 const w = wonByState.find((x) => x.state === s.state)?._count ?? 0;
                 return <tr key={s.state ?? "-"}><td className="td">{s.state ?? "Not set"}</td><td className="td text-right">{s._count}</td><td className="td text-right">{w}</td><td className="td text-right">{Math.round((w / s._count) * 100)}%</td></tr>;
-              })}</tbody></table>
+              })}</tbody></table></div>
           </Section>
           <Section title="Channel-wise">
-            <table className="min-w-full text-sm"><thead><tr><th className="th">Channel</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
+            <div className="scroll-x overflow-x-auto"><table className="min-w-full text-sm"><thead><tr><th className="th">Channel</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{byChannel.sort((a, b) => b._count - a._count).map((s) => {
                 const w = wonByChannel.find((x) => x.channelId === s.channelId)?._count ?? 0;
                 return <tr key={s.channelId ?? "-"}><td className="td">{channels.find((c) => c.id === s.channelId)?.name ?? "Not set"}</td><td className="td text-right">{s._count}</td><td className="td text-right">{w}</td><td className="td text-right">{Math.round((w / s._count) * 100)}%</td></tr>;
-              })}</tbody></table>
+              })}</tbody></table></div>
           </Section>
         </div>
       )}

@@ -57,7 +57,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Section title="Programmes & value">
-            <div className="overflow-x-auto">
+            <div className="scroll-x overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead><tr><th className="th">Programme</th><th className="th text-right">Students</th><th className="th text-right">Per student</th><th className="th text-right">Amount</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">

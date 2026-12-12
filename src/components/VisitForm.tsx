@@ -179,7 +179,7 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
         {!changeStage && <p className="text-xs text-slate-500">Without a manual change, a new prospect moves to Contact Attempted (or Connected if you met someone).</p>}
       </section>
 
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+      <div className="pb-safe sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         <Link href="/visits" className="btn-secondary">Cancel</Link>
         <button className="btn-primary" disabled={pending || preparing}>{preparing ? "Preparing photos…" : pending ? "Saving…" : "Save visit"}</button>
       </div>

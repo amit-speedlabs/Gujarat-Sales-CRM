@@ -435,7 +435,7 @@ export function ProspectForm({
         )}
       </fieldset>
 
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+      <div className="pb-safe sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         <Link href={isEdit ? `/prospects/${initial!.id}` : "/prospects"} className="btn-secondary">Cancel</Link>
         <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : isEdit ? "Save changes" : "Create prospect"}</button>
       </div>

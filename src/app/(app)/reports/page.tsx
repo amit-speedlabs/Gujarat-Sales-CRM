@@ -21,7 +21,7 @@ type Row = { label: string; total: number; won: number; potential: number };
 
 function GroupTable({ rows, first, valueLabel = "Potential" }: { rows: Row[]; first: string; valueLabel?: string }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="scroll-x overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead><tr><th className="th">{first}</th><th className="th text-right">Count</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th><th className="th text-right">{valueLabel}</th></tr></thead>
         <tbody className="divide-y divide-slate-100">
@@ -254,8 +254,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Reports & Analytics" actions={canExport && <Link href="/import-export" className="btn-secondary"><Icon name="download" /> All exports</Link>} />
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm sm:inline-flex">
-        {tabs.map(([k, label]) => <Link key={k} href={`?tab=${k}&from=${range.from}&to=${range.to}`} className={`whitespace-nowrap rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm sm:inline-flex sm:overflow-x-auto">
+        {tabs.map(([k, label]) => <Link key={k} href={`?tab=${k}&from=${range.from}&to=${range.to}`} className={`tap justify-center rounded-md px-3 py-1.5 text-center leading-tight sm:whitespace-nowrap ${tab === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
       </div>
       <RangeFilter basePath="/reports" from={range.from} to={range.to} extra={{ tab }} />
       {body}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FilterToggle } from "./FilterToggle";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { PRIORITIES } from "@/lib/constants";
@@ -65,6 +66,7 @@ export async function ProspectList({
     <div className="space-y-4">
       <form className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-9" method="get">
         <input name="q" defaultValue={q} placeholder="Search school, CRM ID, city, phone…" className="input col-span-2 sm:col-span-3 lg:col-span-2" />
+        <FilterToggle active={["stage", "priority", "programme", "state", "board", "size", "owner", "city", "district"].filter((k) => (params as Record<string, string | undefined>)[k]).length}>
         <select name="stage" defaultValue={params.stage ?? ""} className="input">
           <option value="">All stages</option>
           {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -102,6 +104,7 @@ export async function ProspectList({
           <Link href={basePath} className="btn-ghost">Clear</Link>
           <button className="btn-secondary">Apply filters</button>
         </div>
+        </FilterToggle>
       </form>
 
       <div className="text-xs text-slate-500">{total} prospect{total === 1 ? "" : "s"}</div>
@@ -129,7 +132,7 @@ export async function ProspectList({
             ))}
           </ul>
           {/* Desktop table */}
-          <div className="card hidden overflow-x-auto md:block">
+          <div className="card hidden scroll-x overflow-x-auto md:block">
             <table className="min-w-full divide-y divide-slate-100">
               <thead className="bg-slate-50">
                 <tr>

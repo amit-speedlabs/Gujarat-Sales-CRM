@@ -24,7 +24,31 @@ export default async function TeamPage() {
     <>
       <PageHeader title="Team Management" subtitle={orgWide ? "All users and reporting lines" : "Your reporting team"}
         actions={manage && <Link href="/team/new" className="btn-primary"><Icon name="plus" /> Add user</Link>} />
-      <div className="card overflow-x-auto">
+      {/* Phones: a card per person. */}
+      <div className="space-y-2 md:hidden">
+        {users.map((u) => {
+          const body = (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-900">{u.name}</div>
+                  <div className="truncate text-xs text-slate-500">{u.email}</div>
+                </div>
+                {u.isActive ? <span className="badge bg-emerald-50 text-emerald-700 ring-emerald-200">Active</span> : <span className="badge bg-slate-100 text-slate-600 ring-slate-200">Inactive</span>}
+              </div>
+              <div className="mt-2 text-sm text-slate-700">{isRole(u.role) ? ROLES[u.role] : u.role}{u.manager ? <span className="text-slate-500"> · reports to {u.manager.name}</span> : null}</div>
+              <div className="mt-1 text-xs text-slate-500">
+                {counts.find((c) => c.assignedToId === u.id)?._count ?? 0} prospects · {visits.find((c) => c.userId === u.id)?._count ?? 0} visits in 30 days
+                {u.states ? ` · ${u.states.split(",").filter(Boolean).join(", ")}` : ""}
+              </div>
+            </>
+          );
+          return manage
+            ? <Link key={u.id} href={`/team/${u.id}`} className={`card block p-3 active:bg-slate-50 ${u.isActive ? "" : "opacity-60"}`}>{body}</Link>
+            : <div key={u.id} className={`card p-3 ${u.isActive ? "" : "opacity-60"}`}>{body}</div>;
+        })}
+      </div>
+      <div className="card scroll-x hidden overflow-x-auto md:block">
         <table className="min-w-full divide-y divide-slate-100">
           <thead className="bg-slate-50"><tr>
             <th className="th">Name</th><th className="th">Role</th><th className="th">Reports to</th><th className="th">States</th>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useActionState } from "react";
 import { login } from "@/server/auth-actions";
 
@@ -9,7 +10,7 @@ export default function LoginPage() {
     <div className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-900 to-brand-700 px-4">
       <form action={action} className="card w-full max-w-sm p-6 sm:p-8">
         <div className="mb-6">
-          <div className="mb-3 grid h-10 w-10 place-items-center rounded-lg bg-brand-600 text-lg font-bold text-white">S</div>
+          <Image src="/brand/stemlearn-logo.png" alt="STEMLearn.AI" width={800} height={406} priority className="mx-auto mb-5 h-auto w-48" />
           <h1 className="text-lg font-semibold">Sign in to School Sales CRM</h1>
           <p className="mt-1 text-sm text-slate-500">Use your work email and password.</p>
         </div>

@@ -5,7 +5,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        brand: { 50: "#eef6ff", 100: "#d9eaff", 500: "#2f6fec", 600: "#1f57cf", 700: "#1a46a6", 900: "#14285a" },
+        // Matched to the STEMLearn.AI logo navy (#191f70)
+        brand: { 50: "#eef0fb", 100: "#dadff5", 200: "#bcc3ec", 300: "#959fdf", 400: "#6873cc", 500: "#3a45b8", 600: "#283296", 700: "#1f2780", 900: "#191f70" },
       },
     },
   },
