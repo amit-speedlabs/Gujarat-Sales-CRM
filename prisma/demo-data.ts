@@ -5,7 +5,7 @@ import { normaliseName, phoneKey } from "../src/lib/duplicates";
 import { nextCrmId, nextOppId } from "../src/server/crm-id";
 import { OPP_STAGES, stageProbability, LOST_REASONS } from "../src/lib/opportunity";
 import { FACILITIES } from "../src/lib/school-profile";
-import { VISIT_OUTCOMES, VISIT_TYPES } from "../src/lib/constants";
+import { ACTIVITY_OUTCOMES, ACTIVITY_PURPOSES } from "../src/lib/constants";
 import { NEP_STAGE_KEYS } from "../src/lib/nep-stages";
 
 // Small deterministic RNG so every seed produces the same demo.
@@ -111,15 +111,18 @@ export async function seedDemoData(prisma: PrismaClient, users: { asmA: User; as
       const nVisits = reach === 0 ? int(0, 1) : int(1, Math.min(5, reach + 1));
       for (let v = 0; v < nVisits; v++) {
         const at = daysAgo(int(0, createdDays));
-        await tx.visit.create({ data: {
-          prospectId: p.id, userId: owner.id, visitDate: at, visitType: pick(VISIT_TYPES), outcome: pick(VISIT_OUTCOMES),
-          checkInAt: rnd() < 0.8 ? at : null, checkInLat: rnd() < 0.8 ? lat : null, checkInLng: lng, personMet: rnd() < 0.6 ? person() : null, notes: "Demo visit",
+        const purpose = pick(ACTIVITY_PURPOSES);
+        const gps = rnd() < 0.8;
+        await tx.meeting.create({ data: {
+          prospectId: p.id, ownerId: owner.id, createdById: owner.id, kind: "Field visit", mode: "In-person", title: purpose, meetingType: purpose,
+          scheduledAt: at, status: "Completed", completedAt: at, outcome: pick(ACTIVITY_OUTCOMES),
+          checkInAt: gps ? at : null, checkInLat: gps ? lat : null, checkInLng: gps ? lng : null, attendees: rnd() < 0.6 ? person() : null, minutes: "Demo visit",
         } });
       }
       if (reach >= 3) {
         const at = daysAgo(int(1, Math.max(2, createdDays - 3)));
         await tx.meeting.create({ data: {
-          prospectId: p.id, ownerId: owner.id, createdById: owner.id, title: "Demo for management", meetingType: pick(["Introductory", "Product Demo", "Proposal Discussion"]),
+          prospectId: p.id, ownerId: owner.id, createdById: owner.id, title: "Demo for management", meetingType: pick(["Introduction", "Product Demo", "Proposal Discussion"]),
           scheduledAt: at, status: reach >= 4 ? "Completed" : pick(["Scheduled", "Cancelled"]), completedAt: reach >= 4 ? at : null,
           outcome: reach >= 4 ? pick(["Positive - next step agreed", "Proposal requested", "Decision pending", "Needs more information"]) : null,
         } });

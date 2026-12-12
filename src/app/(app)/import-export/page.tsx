@@ -9,8 +9,7 @@ import { resolveRange } from "@/lib/format";
 const EXPORTS: [string, string, string, boolean][] = [
   ["prospects", "Schools / prospects", "Every school you can see, with all profile fields", false],
   ["opportunities", "Opportunities", "All deals with programme-wise values and approval status", false],
-  ["visits", "Daily visits", "Visit reports with GPS check-in, outcome and next steps", true],
-  ["meetings", "Meetings", "Scheduled and completed meetings with minutes and reviews", true],
+  ["visits", "Visits & meetings", "Field visits and meetings: GPS check-in, outcome, minutes, next steps and reviews", true],
   ["followups", "Follow-ups & tasks", "Tasks due in the period and their status", true],
   ["activity", "Team activity summary", "Per-salesperson activity totals for the period", true],
 ];

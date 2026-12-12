@@ -287,7 +287,7 @@ export async function reassignProspect(_prev: SimpleState | undefined, formData:
 }
 
 /**
- * Merge `duplicateId` into `primaryId`. History (status changes, visits, follow-ups,
+ * Merge `duplicateId` into `primaryId`. History (status changes, visits & meetings, follow-ups,
  * contacts, programmes) moves to the primary; blank fields on the primary are filled
  * from the duplicate; the duplicate is kept as an inactive record pointing at the primary.
  */
@@ -334,7 +334,7 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
       await tx.prospectProgramme.createMany({ data: newProgs.map((programmeId) => ({ prospectId: primaryId, programmeId })) });
     const moved = {
       statusHistory: (await tx.statusHistory.updateMany({ where: { prospectId: duplicateId }, data: { prospectId: primaryId } })).count,
-      visits: (await tx.visit.updateMany({ where: { prospectId: duplicateId }, data: { prospectId: primaryId } })).count,
+      visitsAndMeetings: (await tx.meeting.updateMany({ where: { prospectId: duplicateId }, data: { prospectId: primaryId } })).count,
       followUps: (await tx.followUp.updateMany({ where: { prospectId: duplicateId }, data: { prospectId: primaryId } })).count,
       contacts: (await tx.contact.updateMany({ where: { prospectId: duplicateId }, data: { prospectId: primaryId } })).count,
     };

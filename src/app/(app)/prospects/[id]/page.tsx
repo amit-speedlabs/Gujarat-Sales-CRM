@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { activityLabel } from "@/lib/activity";
 import { Field, PageHeader, PriorityBadge, Section, StageBadge, Empty } from "@/components/ui";
 import { FollowUpForm, ReassignForm, StatusChangeForm } from "@/components/ProspectActions";
 import { AttachmentGallery, UploadForm } from "@/components/Attachments";
@@ -36,7 +37,7 @@ export default async function ProspectDetailPage({
     <>
       {merged && (
         <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Merged {merged} into this record. Its history, visits, follow-ups and contacts now live here.
+          Merged {merged} into this record. Its history, visits & meetings, follow-ups and contacts now live here.
         </div>
       )}
       {p.mergedInto && (
@@ -138,26 +139,16 @@ export default async function ProspectDetailPage({
             )}
           </Section>
 
-          <Section title={`Visits (${p.visits.length})`} actions={editable && <Link href={`/visits/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">Log visit</Link>}>
-            {p.visits.length === 0 ? <p className="text-sm text-slate-500">No visits recorded.</p> : (
-              <ul className="divide-y divide-slate-100">
-                {p.visits.map((v) => (
-                  <li key={v.id} className="py-2 text-sm">
-                    <Link href={`/visits/${v.id}`} className="font-medium hover:text-brand-600">{formatDate(v.visitDate)} {formatTime(v.checkInAt ?? v.visitDate)}</Link> · {v.visitType} · {v.user.name}
-                    <div className="text-xs text-slate-600">{[v.outcome, v.personMet && `met ${v.personMet}`, v.checkInLat != null ? "GPS ✓" : null, v._count.attachments ? `${v._count.attachments} photos` : null].filter(Boolean).join(" · ")}</div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-
-          <Section title={`Meetings (${p.meetings.length})`} actions={editable && <Link href={`/meetings/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">Schedule meeting</Link>}>
-            {p.meetings.length === 0 ? <p className="text-sm text-slate-500">No meetings yet.</p> : (
+          <Section title={`Visits & meetings (${p.meetings.length})`} actions={editable && <span className="flex gap-3">
+            <Link href={`/visits/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">Log visit</Link>
+            <Link href={`/visits/new?kind=meeting&prospect=${p.id}`} className="text-xs font-medium text-brand-600">Schedule meeting</Link>
+          </span>}>
+            {p.meetings.length === 0 ? <p className="text-sm text-slate-500">No visits or meetings yet.</p> : (
               <ul className="divide-y divide-slate-100">
                 {p.meetings.map((m) => (
                   <li key={m.id} className="py-2 text-sm">
-                    <Link href={`/meetings/${m.id}`} className="font-medium hover:text-brand-600">{m.title}</Link>
-                    <div className="text-xs text-slate-500">{formatDateTime(m.scheduledAt)} · {m.status}{m.outcome && ` · ${m.outcome}`} · {m.owner.name}</div>
+                    <Link href={`/visits/${m.id}`} className="font-medium hover:text-brand-600">{formatDate(m.scheduledAt)} {formatTime(m.checkInAt ?? m.scheduledAt)}</Link> · {activityLabel(m)} · {m.meetingType} · {m.owner.name}
+                    <div className="text-xs text-slate-600">{[m.status !== "Completed" ? m.status : m.outcome, m.attendees && `${m.status === "Scheduled" ? "with" : "met"} ${m.attendees}`, m.checkInLat != null ? "GPS ✓" : null, m._count.attachments ? `${m._count.attachments} photos` : null].filter(Boolean).join(" · ")}</div>
                   </li>
                 ))}
               </ul>

@@ -19,7 +19,7 @@ export function validateUpload(file: File): string | null {
 export async function saveUploads(
   tx: Prisma.TransactionClient,
   files: File[],
-  meta: { prospectId: string; uploadedById: string; visitId?: string; meetingId?: string; caption?: string | null },
+  meta: { prospectId: string; uploadedById: string; meetingId?: string; caption?: string | null },
 ): Promise<number> {
   let n = 0;
   for (const file of files) {

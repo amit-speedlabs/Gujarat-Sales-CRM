@@ -10,6 +10,7 @@ import { activityScopeWhere, prospectScopeWhere } from "@/lib/scope";
 import { OPP_STAGES } from "@/lib/opportunity";
 import { formatINR, resolveRange } from "@/lib/format";
 import { teamActivity } from "@/server/metrics";
+import { KIND_MEETING, KIND_VISIT } from "@/lib/constants";
 import { BarList, ColumnChart, Funnel, Kpi, SplitBar } from "@/components/Charts";
 import { OverviewTab } from "@/components/reports/Overview";
 import { SegmentsTab } from "@/components/reports/Segments";
@@ -81,7 +82,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const canExport = can(user.role, "data.export");
   const tabs = [
     ["overview", "Overview"], ["activity", "Team activity"], ["pipeline", "Funnel & conversion"], ["segments", "School segments"],
-    ["opportunities", "Opportunities & revenue"], ["visits", "Visits & follow-ups"], ["quality", "Data quality"],
+    ["opportunities", "Opportunities & revenue"], ["visits", "Visits, meetings & follow-ups"], ["quality", "Data quality"],
   ];
   const ctx: ReportContext = { scopeUser, teamIds, range, canExport, dl };
 
@@ -200,22 +201,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (tab === "visits") {
     const months = lastMonths(6);
     const trendStart = new Date(`${months[0]}-01T00:00:00+05:30`);
-    const visitScope = activityScopeWhere(scopeUser, teamIds, "userId");
+    const actScope = activityScopeWhere(scopeUser, teamIds, "ownerId");
     const [visits, trendVisits, meetings, tasks] = await Promise.all([
-      prisma.visit.findMany({ where: { AND: [visitScope, { visitDate: { gte: range.start, lte: range.end } }] }, select: { visitType: true, outcome: true, checkInLat: true, prospectId: true, user: { select: { name: true } }, prospect: { select: { city: true, district: true } } } }),
-      prisma.visit.findMany({ where: { AND: [visitScope, { visitDate: { gte: trendStart } }] }, select: { visitDate: true } }),
-      prisma.meeting.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { scheduledAt: { gte: range.start, lte: range.end } }] }, select: { meetingType: true, status: true, outcome: true, mode: true } }),
+      prisma.meeting.findMany({ where: { AND: [actScope, { kind: KIND_VISIT, status: "Completed", scheduledAt: { gte: range.start, lte: range.end } }] }, select: { meetingType: true, outcome: true, checkInLat: true, prospectId: true, owner: { select: { name: true } }, prospect: { select: { city: true, district: true } } } }),
+      prisma.meeting.findMany({ where: { AND: [actScope, { kind: KIND_VISIT, status: "Completed", scheduledAt: { gte: trendStart } }] }, select: { scheduledAt: true } }),
+      prisma.meeting.findMany({ where: { AND: [actScope, { kind: KIND_MEETING, scheduledAt: { gte: range.start, lte: range.end } }] }, select: { meetingType: true, status: true, outcome: true, mode: true } }),
       prisma.followUp.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "assignedToId"), { dueAt: { gte: range.start, lte: range.end } }] }, select: { status: true, dueAt: true, completedAt: true, assignedTo: { select: { name: true } } } }),
     ]);
     const gps = visits.filter((v) => v.checkInLat != null).length;
     const fu = followUpDiscipline(tasks);
     const byPerson = new Map<string, typeof tasks>();
     for (const t of tasks) byPerson.set(t.assignedTo.name, [...(byPerson.get(t.assignedTo.name) ?? []), t]);
-    const visitsByUser = tally(visits.map((v) => v.user.name));
+    const visitsByUser = tally(visits.map((v) => v.owner.name));
     body = (
       <>
         <p className="mb-4 text-sm text-slate-600">{visits.length} visits ({gps} GPS-verified) to {new Set(visits.map((v) => v.prospectId)).size} schools, {meetings.length} meetings and {tasks.length} follow-ups due between {range.from} and {range.to}.
-          {canExport && <> <a href={dl("visits")} className="font-medium text-brand-600">Visits CSV</a> · <a href={dl("meetings")} className="font-medium text-brand-600">Meetings CSV</a> · <a href={dl("followups")} className="font-medium text-brand-600">Follow-ups CSV</a></>}</p>
+          {canExport && <> <a href={dl("visits")} className="font-medium text-brand-600">Visits &amp; meetings CSV</a> · <a href={dl("followups")} className="font-medium text-brand-600">Follow-ups CSV</a></>}</p>
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Visits" value={visits.length} hint={`${pct(gps, visits.length) ?? 0}% GPS-verified`} />
           <Kpi label="Meetings held" value={meetings.filter((m) => m.status === "Completed").length} hint={`${meetings.filter((m) => m.status === "Cancelled").length} cancelled`} />
@@ -223,7 +224,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Kpi label="Overdue follow-ups" value={fu.overdue} hint="due in period, still open" />
         </div>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <Section title="Visits · last 6 months"><ColumnChart points={bucketByMonth(trendVisits, (v) => v.visitDate, months)} /></Section>
+          <Section title="Visits · last 6 months"><ColumnChart points={bucketByMonth(trendVisits, (v) => v.scheduledAt, months)} /></Section>
           <Section title="Follow-up discipline (due in period)">
             <SplitBar parts={[
               { label: "On time", value: fu.onTime, className: "bg-emerald-500" },
@@ -243,9 +244,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Section title="Visits by salesperson"><BarList empty="No visits in this period" rows={visitsByUser.map(([label, value]) => ({ label, value }))} /></Section>
           <Section title="Visits by district"><BarList empty="No visits in this period" rows={tally(visits.map((v) => v.prospect.district)).slice(0, 12).map(([label, value]) => ({ label, value }))} /></Section>
           <Section title="Visits by outcome"><CountTable first="Outcome" rows={tally(visits.map((v) => v.outcome))} /></Section>
-          <Section title="Visits by type"><CountTable first="Type" rows={tally(visits.map((v) => v.visitType))} /></Section>
+          <Section title="Visits by purpose"><CountTable first="Purpose" rows={tally(visits.map((v) => v.meetingType))} /></Section>
           <Section title="Meetings by status"><CountTable first="Status" rows={tally(meetings.map((m) => m.status))} /></Section>
           <Section title="Meeting outcomes"><CountTable first="Outcome" rows={tally(meetings.filter((m) => m.status === "Completed").map((m) => m.outcome))} /></Section>
+          <Section title="Meetings by mode"><CountTable first="Mode" rows={tally(meetings.map((m) => m.mode))} /></Section>
         </div>
       </>
     );

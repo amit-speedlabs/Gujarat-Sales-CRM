@@ -15,7 +15,6 @@ export function scopes(ctx: ReportContext) {
   const { scopeUser: su, teamIds } = ctx;
   return {
     prospects: { AND: [prospectScopeWhere(su, teamIds), { isActive: true }] } as Prisma.ProspectWhereInput,
-    visits: activityScopeWhere(su, teamIds, "userId") as Prisma.VisitWhereInput,
     meetings: activityScopeWhere(su, teamIds, "ownerId") as Prisma.MeetingWhereInput,
     opps: activityScopeWhere(su, teamIds, "ownerId") as Prisma.OpportunityWhereInput,
     tasks: activityScopeWhere(su, teamIds, "assignedToId") as Prisma.FollowUpWhereInput,

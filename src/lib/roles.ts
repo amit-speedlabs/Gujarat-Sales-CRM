@@ -73,7 +73,6 @@ export type NavKey =
   | "prospects"
   | "schools"
   | "visits"
-  | "meetings"
   | "followups"
   | "pipeline"
   | "opportunities"
@@ -88,8 +87,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "Dashboard", href: "/", icon: "home" },
   { key: "prospects", label: "My Prospects", href: "/prospects", icon: "target" },
   { key: "schools", label: "All Schools", href: "/schools", icon: "school" },
-  { key: "visits", label: "Daily Visits", href: "/visits", icon: "map" },
-  { key: "meetings", label: "Meetings", href: "/meetings", icon: "users" },
+  { key: "visits", label: "Visits & Meetings", href: "/visits", icon: "map" },
   { key: "followups", label: "Follow-ups & Tasks", href: "/followups", icon: "check" },
   { key: "pipeline", label: "Sales Pipeline", href: "/pipeline", icon: "columns" },
   { key: "opportunities", label: "Opportunities", href: "/opportunities", icon: "trend" },
@@ -109,7 +107,6 @@ export function navForRole(role: string): NavItem[] {
     prospects: fieldUser,
     schools: has("prospects.viewAll") || has("team.view") || has("prospects.viewRegion"),
     visits: true,
-    meetings: true,
     followups: true,
     pipeline: has("pipeline.view"),
     opportunities: true,

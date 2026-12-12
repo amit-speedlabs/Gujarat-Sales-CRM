@@ -37,33 +37,9 @@ const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
       ["Estimated Potential", (p) => p.estimatedPotential], ["Remarks", (p) => p.remarks], ["Created", (p) => p.createdAt], ["Updated", (p) => p.updatedAt],
     ]);
   },
-  async visits({ su, teamIds, range }) {
-    const rows = await prisma.visit.findMany({
-      where: { AND: [activityScopeWhere(su, teamIds, "userId"), { visitDate: { gte: range.start, lte: range.end } }] },
-      include: { prospect: { select: { crmId: true, schoolName: true, city: true } }, user: { select: { name: true } }, _count: { select: { attachments: true } } },
-      orderBy: { visitDate: "asc" },
-    });
-    return toCsv(rows, [
-      ["Date", (v) => v.visitDate], ["Salesperson", (v) => v.user.name], ["CRM ID", (v) => v.prospect.crmId], ["School", (v) => v.prospect.schoolName],
-      ["City", (v) => v.prospect.city], ["Visit Type", (v) => v.visitType], ["Purpose", (v) => v.purpose], ["Person Met", (v) => v.personMet],
-      ["Designation", (v) => v.personMetRole], ["Outcome", (v) => v.outcome], ["Notes", (v) => v.notes], ["Next Steps", (v) => v.nextSteps],
-      ["Check-in Time", (v) => v.checkInAt], ["Check-in Lat", (v) => v.checkInLat], ["Check-in Lng", (v) => v.checkInLng], ["Accuracy (m)", (v) => v.checkInAcc],
-      ["Check-out Time", (v) => v.checkOutAt], ["Photos", (v) => v._count.attachments],
-    ]);
-  },
-  async meetings({ su, teamIds, range }) {
-    const rows = await prisma.meeting.findMany({
-      where: { AND: [activityScopeWhere(su, teamIds, "ownerId"), { scheduledAt: { gte: range.start, lte: range.end } }] },
-      include: { prospect: { select: { crmId: true, schoolName: true } }, owner: { select: { name: true } }, reviewedBy: { select: { name: true } } },
-      orderBy: { scheduledAt: "asc" },
-    });
-    return toCsv(rows, [
-      ["Scheduled", (m) => m.scheduledAt], ["Owner", (m) => m.owner.name], ["CRM ID", (m) => m.prospect.crmId], ["School", (m) => m.prospect.schoolName],
-      ["Title", (m) => m.title], ["Type", (m) => m.meetingType], ["Mode", (m) => m.mode], ["Status", (m) => m.status], ["Attendees", (m) => m.attendees],
-      ["Outcome", (m) => m.outcome], ["Minutes", (m) => m.minutes], ["Next Steps", (m) => m.nextSteps], ["Completed", (m) => m.completedAt],
-      ["Reviewed By", (m) => m.reviewedBy?.name], ["Review", (m) => m.reviewComment],
-    ]);
-  },
+  // Visits & meetings share one table; "meetings" stays as an alias for old links.
+  async visits(args) { return activitiesCsv(args); },
+  async meetings(args) { return activitiesCsv(args); },
   async followups({ su, teamIds, range }) {
     const rows = await prisma.followUp.findMany({
       where: { AND: [activityScopeWhere(su, teamIds, "assignedToId"), { dueAt: { gte: range.start, lte: range.end } }] },
@@ -116,4 +92,24 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   return new NextResponse(csv, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${entity}-${suffix}.csv"` },
   });
+}
+
+async function activitiesCsv({ su, teamIds, range }: { su: ScopeUser; teamIds: string[]; range: { start: Date; end: Date } }) {
+  const rows = await prisma.meeting.findMany({
+    where: { AND: [activityScopeWhere(su, teamIds, "ownerId"), { scheduledAt: { gte: range.start, lte: range.end } }] },
+    include: {
+      prospect: { select: { crmId: true, schoolName: true, city: true } }, owner: { select: { name: true } },
+      reviewedBy: { select: { name: true } }, _count: { select: { attachments: true } },
+    },
+    orderBy: { scheduledAt: "asc" },
+  });
+  return toCsv(rows, [
+    ["Date", (m) => m.scheduledAt], ["Type", (m) => m.kind], ["Mode", (m) => m.mode], ["Status", (m) => m.status],
+    ["Salesperson", (m) => m.owner.name], ["CRM ID", (m) => m.prospect.crmId], ["School", (m) => m.prospect.schoolName], ["City", (m) => m.prospect.city],
+    ["Title", (m) => m.title], ["Purpose", (m) => m.meetingType], ["Agenda", (m) => m.agenda], ["Location / Link", (m) => m.location],
+    ["Person Met / Attendees", (m) => m.attendees], ["Outcome", (m) => m.outcome], ["Notes", (m) => m.minutes], ["Next Steps", (m) => m.nextSteps],
+    ["Completed", (m) => m.completedAt], ["Check-in Time", (m) => m.checkInAt], ["Check-in Lat", (m) => m.checkInLat], ["Check-in Lng", (m) => m.checkInLng],
+    ["Accuracy (m)", (m) => m.checkInAcc], ["Check-out Time", (m) => m.checkOutAt], ["Photos", (m) => m._count.attachments],
+    ["Reviewed By", (m) => m.reviewedBy?.name], ["Review", (m) => m.reviewComment],
+  ]);
 }

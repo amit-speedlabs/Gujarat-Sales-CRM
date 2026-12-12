@@ -66,25 +66,19 @@ export const PRIORITY_COLORS: Record<string, string> = {
   Cold: "bg-sky-50 text-sky-700 ring-sky-200",
 };
 
-// ---- Daily visits ----
-export const VISIT_TYPES = [
-  "First Visit / Introduction", "Follow-up Visit", "Product Demo", "Proposal Discussion",
-  "Negotiation", "Relationship Visit", "Training / Onboarding", "Payment / Documentation", "Other",
-];
-export const VISIT_OUTCOMES = [
-  "Positive - interested", "Meeting scheduled", "Proposal requested", "Decision maker unavailable",
-  "Call back later", "Not interested", "School closed", "Other",
-];
-
-// ---- Meetings ----
-export const MEETING_TYPES = [
-  "Introductory", "Product Demo", "Proposal Discussion", "Negotiation", "Management Meeting",
-  "Review / Escalation", "Teacher Training", "Onboarding", "Other",
+// ---- Visits & Meetings (one activity, see the Meeting model) ----
+export const KIND_VISIT = "Field visit";
+export const KIND_MEETING = "Meeting";
+export const ACTIVITY_KINDS = [KIND_VISIT, KIND_MEETING];
+export const ACTIVITY_PURPOSES = [
+  "Introduction", "Follow-up", "Product Demo", "Proposal Discussion", "Negotiation", "Management Meeting",
+  "Relationship Building", "Review / Escalation", "Training / Onboarding", "Payment / Documentation", "Other",
 ];
 export const MEETING_MODES = ["In-person", "Online", "Phone"];
-export const MEETING_OUTCOMES = [
-  "Positive - next step agreed", "Proposal requested", "Needs more information", "Decision pending",
-  "Deal agreed", "Not interested", "Rescheduled", "Other",
+export const ACTIVITY_OUTCOMES = [
+  "Positive - interested", "Positive - next step agreed", "Meeting scheduled", "Proposal requested",
+  "Needs more information", "Decision pending", "Deal agreed", "Decision maker unavailable",
+  "Call back later", "Not interested", "School closed", "Rescheduled", "Other",
 ];
 
 export const TASK_PRIORITIES = ["High", "Normal", "Low"];

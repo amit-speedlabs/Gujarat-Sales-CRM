@@ -47,7 +47,12 @@ describe("navigation", () => {
     expect(keys).not.toContain("prospects");
     expect(keys).not.toContain("settings");
   });
-  it("super admin sees all 12 modules", () => {
-    expect(navKeys("SUPER_ADMIN")).toHaveLength(12);
+  it("super admin sees all 11 modules", () => {
+    expect(navKeys("SUPER_ADMIN")).toHaveLength(11);
+  });
+  it("visits and meetings are one tab", () => {
+    const nav = navForRole("SALES_EXEC");
+    expect(nav.filter((n) => n.href === "/visits")).toHaveLength(1);
+    expect(nav.some((n) => n.href === "/meetings")).toBe(false);
   });
 });
