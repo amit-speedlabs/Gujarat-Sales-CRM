@@ -10,6 +10,7 @@ import { activityScopeWhere } from "@/lib/scope";
 import { endOfIstDay, formatDateTime, istDateString, startOfIstDay } from "@/lib/format";
 import { setFollowUpStatus } from "@/server/prospect-actions";
 import { getVisibleOwners } from "@/server/queries";
+import { SearchSelect } from "@/components/SearchSelect";
 
 const PRIORITY_STYLE: Record<string, string> = {
   High: "bg-rose-50 text-rose-700 ring-rose-200", Normal: "bg-slate-100 text-slate-600 ring-slate-200", Low: "bg-sky-50 text-sky-700 ring-sky-200",
@@ -62,10 +63,10 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
         {team && (
           <form className="flex gap-2">
             <input type="hidden" name="view" value={view} />
-            <select name="owner" defaultValue={owner ?? ""} className="input">
+            <SearchSelect name="owner" defaultValue={owner ?? ""} className="input">
               <option value="">Everyone</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
+            </SearchSelect>
             <button className="btn-secondary">Filter</button>
           </form>
         )}

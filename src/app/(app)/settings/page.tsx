@@ -8,6 +8,7 @@ import { STAGE_COLORS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { addMasterItem, saveApprovalThreshold, updateMasterItem } from "@/server/settings-actions";
 import { getApprovalThreshold } from "@/server/settings";
+import { SearchSelect } from "@/components/SearchSelect";
 
 type Item = { id: string; name: string; order: number; isActive: boolean; color?: string };
 
@@ -24,9 +25,9 @@ function MasterList({ kind, title, items, note }: { kind: string; title: string;
               <input name="order" type="number" defaultValue={i.order} className="input w-16" aria-label="Order" />
               <input name="name" defaultValue={i.name} className={`input order-first min-w-0 basis-full sm:order-none sm:basis-0 sm:flex-1 ${i.isActive ? "" : "text-slate-400 line-through"}`} aria-label="Name" />
               {i.color !== undefined && (
-                <select name="color" defaultValue={i.color} className="input w-28" aria-label="Colour">
+                <SearchSelect name="color" defaultValue={i.color} className="input w-28" aria-label="Colour">
                   {Object.keys(STAGE_COLORS).map((c) => <option key={c}>{c}</option>)}
-                </select>
+                </SearchSelect>
               )}
               <button className="btn-secondary px-2.5 py-1.5 text-xs">Save</button>
               <button name="toggle" value={i.isActive ? "off" : "on"} className="btn-ghost px-2.5 py-1.5 text-xs">{i.isActive ? "Deactivate" : "Activate"}</button>

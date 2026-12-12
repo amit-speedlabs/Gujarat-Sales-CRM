@@ -6,6 +6,7 @@ import { saveOpportunity } from "@/server/opportunity-actions";
 import { lineAmount, totalAmount, type LineInput } from "@/lib/opportunity";
 import { formatINR } from "@/lib/format";
 import { Icon } from "./Icon";
+import { SearchSelect } from "@/components/SearchSelect";
 
 type Opt = { id: string; label: string };
 
@@ -39,10 +40,10 @@ export function OpportunityForm({
         {!initial && (
           <div className="sm:col-span-2">
             <label className="label">School *</label>
-            <select name="prospectId" defaultValue={defaultProspectId ?? ""} className="input" required>
+            <SearchSelect name="prospectId" defaultValue={defaultProspectId ?? ""} className="input" required>
               <option value="" disabled>Select school…</option>
               {schools.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
+            </SearchSelect>
           </div>
         )}
         <div className="sm:col-span-2">
@@ -60,7 +61,7 @@ export function OpportunityForm({
         {!initial && owners.length > 1 && (
           <div>
             <label className="label">Owner</label>
-            <select name="ownerId" defaultValue={currentUserId} className="input">{owners.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+            <SearchSelect name="ownerId" defaultValue={currentUserId} className="input">{owners.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</SearchSelect>
           </div>
         )}
       </section>
@@ -75,10 +76,10 @@ export function OpportunityForm({
         <div className="space-y-2">
           {lines.map((l, i) => (
             <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-center">
-              <select value={l.programmeId} onChange={(e) => set(i, { programmeId: e.target.value })} className="input col-span-2 sm:col-span-1" aria-label="Programme">
+              <SearchSelect value={l.programmeId} onChange={(e) => set(i, { programmeId: e.target.value })} className="input col-span-2 sm:col-span-1" aria-label="Programme">
                 <option value="">Programme…</option>
                 {programmes.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-              </select>
+              </SearchSelect>
               <input type="number" min={0} placeholder="Students" value={l.students ?? ""} onChange={(e) => set(i, { students: numOrNull(e.target.value) })} className="input" aria-label="Students" />
               <input type="number" min={0} placeholder="₹ per student" value={l.pricePerUnit ?? ""} onChange={(e) => set(i, { pricePerUnit: numOrNull(e.target.value) })} className="input" aria-label="Price per student" />
               {l.students && l.pricePerUnit ? (

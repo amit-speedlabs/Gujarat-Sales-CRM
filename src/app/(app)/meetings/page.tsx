@@ -8,6 +8,7 @@ import { activityScopeWhere } from "@/lib/scope";
 import { formatDateTime } from "@/lib/format";
 import { getVisibleOwners } from "@/server/queries";
 import type { Prisma } from "@prisma/client";
+import { SearchSelect } from "@/components/SearchSelect";
 
 const STATUS_STYLE: Record<string, string> = {
   Scheduled: "bg-sky-50 text-sky-700 ring-sky-200",
@@ -55,10 +56,10 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
         {isManager && (
           <form className="flex gap-2">
             <input type="hidden" name="view" value={view} />
-            <select name="owner" defaultValue={owner ?? ""} className="input">
+            <SearchSelect name="owner" defaultValue={owner ?? ""} className="input">
               <option value="">Everyone</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
+            </SearchSelect>
             <button className="btn-secondary">Filter</button>
           </form>
         )}

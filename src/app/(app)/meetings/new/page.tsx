@@ -6,6 +6,7 @@ import { can } from "@/lib/roles";
 import { MEETING_MODES, MEETING_TYPES } from "@/lib/constants";
 import { scheduleMeeting } from "@/server/meeting-actions";
 import { getSchoolOptions } from "@/server/queries";
+import { SearchSelect } from "@/components/SearchSelect";
 
 export default async function NewMeetingPage({ searchParams }: { searchParams: Promise<{ prospect?: string }> }) {
   await requirePermission("prospects.edit");
@@ -22,18 +23,18 @@ export default async function NewMeetingPage({ searchParams }: { searchParams: P
         <ActionForm action={scheduleMeeting} submitLabel="Schedule meeting" className="grid grid-cols-1 gap-4 sm:grid-cols-2" resetOnSuccess={false}>
           <div className="sm:col-span-2">
             <label className="label">School *</label>
-            <select name="prospectId" defaultValue={prospect ?? ""} className="input" required>
+            <SearchSelect name="prospectId" defaultValue={prospect ?? ""} className="input" required>
               <option value="" disabled>Select school…</option>
               {schools.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
+            </SearchSelect>
           </div>
           <div>
             <label className="label">Meeting type *</label>
-            <select name="meetingType" className="input">{MEETING_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+            <SearchSelect name="meetingType" className="input">{MEETING_TYPES.map((t) => <option key={t}>{t}</option>)}</SearchSelect>
           </div>
           <div>
             <label className="label">Mode *</label>
-            <select name="mode" className="input">{MEETING_MODES.map((t) => <option key={t}>{t}</option>)}</select>
+            <SearchSelect name="mode" className="input">{MEETING_MODES.map((t) => <option key={t}>{t}</option>)}</SearchSelect>
           </div>
           <div>
             <label className="label">Date & time *</label>
@@ -58,7 +59,7 @@ export default async function NewMeetingPage({ searchParams }: { searchParams: P
           {team.length > 1 && (
             <div>
               <label className="label">Meeting owner</label>
-              <select name="ownerId" defaultValue={user.id} className="input">{team.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+              <SearchSelect name="ownerId" defaultValue={user.id} className="input">{team.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</SearchSelect>
             </div>
           )}
           <div className="sm:col-span-2">

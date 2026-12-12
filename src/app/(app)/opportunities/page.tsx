@@ -10,6 +10,7 @@ import { activityScopeWhere } from "@/lib/scope";
 import { APPROVAL_STYLE, OPEN_OPP_STAGES, OPP_STAGES } from "@/lib/opportunity";
 import { formatDate, formatINR } from "@/lib/format";
 import { getVisibleOwners } from "@/server/queries";
+import { SearchSelect } from "@/components/SearchSelect";
 
 type P = { stage?: string; owner?: string; programme?: string; approval?: string; q?: string; view?: string };
 
@@ -80,11 +81,11 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         <input type="hidden" name="view" value={view} />
         <input name="q" defaultValue={params.q} placeholder="Search school, name, OPP ID" className="input col-span-2" />
         <FilterToggle active={[params.stage, params.programme, params.approval, params.owner].filter(Boolean).length}>
-        <select name="stage" defaultValue={params.stage ?? ""} className="input"><option value="">All stages</option>{OPP_STAGES.map((s) => <option key={s.name}>{s.name}</option>)}</select>
-        <select name="programme" defaultValue={params.programme ?? ""} className="input"><option value="">All programmes</option>{programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <select name="approval" defaultValue={params.approval ?? ""} className="input"><option value="">Any approval</option>{Object.keys(APPROVAL_STYLE).map((a) => <option key={a}>{a}</option>)}</select>
+        <SearchSelect name="stage" defaultValue={params.stage ?? ""} className="input"><option value="">All stages</option>{OPP_STAGES.map((s) => <option key={s.name}>{s.name}</option>)}</SearchSelect>
+        <SearchSelect name="programme" defaultValue={params.programme ?? ""} className="input"><option value="">All programmes</option>{programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SearchSelect>
+        <SearchSelect name="approval" defaultValue={params.approval ?? ""} className="input"><option value="">Any approval</option>{Object.keys(APPROVAL_STYLE).map((a) => <option key={a}>{a}</option>)}</SearchSelect>
         {isManager ? (
-          <select name="owner" defaultValue={params.owner ?? ""} className="input"><option value="">Everyone</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+          <SearchSelect name="owner" defaultValue={params.owner ?? ""} className="input"><option value="">Everyone</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</SearchSelect>
         ) : <span />}
         </FilterToggle>
         <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 sm:col-span-3 lg:col-span-6">
