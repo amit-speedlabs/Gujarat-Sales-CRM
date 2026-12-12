@@ -27,5 +27,5 @@ export function filterOptions<T extends SelectOption>(options: T[], query: strin
   return ranked.sort((a, b) => a.rank - b.rank || a.i - b.i).map((r) => r.o);
 }
 
-/** Show the search box only when a list is long enough for typing to help. */
-export const SEARCH_THRESHOLD = 6;
+/** Every dropdown with a real choice gets a search box (Amit asked for search everywhere). */
+export const SEARCH_THRESHOLD = 2;
