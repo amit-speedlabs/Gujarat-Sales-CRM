@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { OPEN_OPP_STAGES } from "@/lib/opportunity";
+import { FIELD_VISITS_DONE, MEETINGS_HELD } from "@/lib/activity";
 
 export type ActivityRow = {
   userId: string;
@@ -24,10 +25,10 @@ export async function teamActivity(userIds: string[], start: Date, end: Date): P
   const range = { gte: start, lte: end };
   const [users, visits, visitSchools, gps, meetings, done, overdue, prospects, opps, open, won] = await Promise.all([
     prisma.user.findMany({ where: { id: inUsers, isActive: true }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" } }),
-    prisma.visit.groupBy({ by: ["userId"], where: { userId: inUsers, visitDate: range }, _count: true }),
-    prisma.visit.groupBy({ by: ["userId", "prospectId"], where: { userId: inUsers, visitDate: range } }),
-    prisma.visit.groupBy({ by: ["userId"], where: { userId: inUsers, visitDate: range, checkInLat: { not: null } }, _count: true }),
-    prisma.meeting.groupBy({ by: ["ownerId"], where: { ownerId: inUsers, status: "Completed", completedAt: range }, _count: true }),
+    prisma.meeting.groupBy({ by: ["ownerId"], where: { ownerId: inUsers, ...FIELD_VISITS_DONE, scheduledAt: range }, _count: true }),
+    prisma.meeting.groupBy({ by: ["ownerId", "prospectId"], where: { ownerId: inUsers, ...FIELD_VISITS_DONE, scheduledAt: range } }),
+    prisma.meeting.groupBy({ by: ["ownerId"], where: { ownerId: inUsers, ...FIELD_VISITS_DONE, scheduledAt: range, checkInLat: { not: null } }, _count: true }),
+    prisma.meeting.groupBy({ by: ["ownerId"], where: { ownerId: inUsers, ...MEETINGS_HELD, completedAt: range }, _count: true }),
     prisma.followUp.groupBy({ by: ["assignedToId"], where: { assignedToId: inUsers, status: "Done", completedAt: range }, _count: true }),
     prisma.followUp.groupBy({ by: ["assignedToId"], where: { assignedToId: inUsers, status: "Open", dueAt: { lt: new Date() } }, _count: true }),
     prisma.prospect.groupBy({ by: ["createdById"], where: { createdById: inUsers, createdAt: range, isActive: true }, _count: true }),
@@ -40,9 +41,9 @@ export async function teamActivity(userIds: string[], start: Date, end: Date): P
     userId: u.id,
     name: u.name,
     role: u.role,
-    visits: count(visits, "userId", u.id),
-    schoolsVisited: visitSchools.filter((v) => v.userId === u.id).length,
-    gpsVisits: count(gps, "userId", u.id),
+    visits: count(visits, "ownerId", u.id),
+    schoolsVisited: visitSchools.filter((v) => v.ownerId === u.id).length,
+    gpsVisits: count(gps, "ownerId", u.id),
     meetingsHeld: count(meetings, "ownerId", u.id),
     tasksDone: count(done, "assignedToId", u.id),
     overdueTasks: count(overdue, "assignedToId", u.id),
@@ -53,12 +54,12 @@ export async function teamActivity(userIds: string[], start: Date, end: Date): P
   }));
 }
 
-/** Daily visit counts for the last `days` days (IST), oldest first. */
+/** Daily field-visit counts for the last `days` days (IST), oldest first. */
 export async function visitTrend(userIds: string[] | null, days = 14) {
   const since = new Date(Date.now() - days * 864e5);
-  const rows = await prisma.visit.findMany({
-    where: { visitDate: { gte: since }, ...(userIds ? { userId: { in: userIds } } : {}) },
-    select: { visitDate: true },
+  const rows = await prisma.meeting.findMany({
+    where: { ...FIELD_VISITS_DONE, scheduledAt: { gte: since }, ...(userIds ? { ownerId: { in: userIds } } : {}) },
+    select: { scheduledAt: true },
   });
   const buckets = new Map<string, number>();
   for (let i = days - 1; i >= 0; i--) {
@@ -66,7 +67,7 @@ export async function visitTrend(userIds: string[] | null, days = 14) {
     buckets.set(d, 0);
   }
   for (const r of rows) {
-    const d = new Date(r.visitDate.getTime() + 330 * 60000).toISOString().slice(0, 10);
+    const d = new Date(r.scheduledAt.getTime() + 330 * 60000).toISOString().slice(0, 10);
     if (buckets.has(d)) buckets.set(d, buckets.get(d)! + 1);
   }
   return [...buckets.entries()].map(([date, count]) => ({ date, count }));

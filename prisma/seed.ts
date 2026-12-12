@@ -113,11 +113,12 @@ async function main() {
   ];
   for (const [n, u, d, outcome, met] of visits) {
     const p = byName(n);
-    await prisma.visit.create({
+    await prisma.meeting.create({
       data: {
-        prospectId: p.id, userId: u.id, visitDate: day(d), visitType: "Follow-up Visit", outcome, personMet: met ? `Demo ${met}` : null,
-        personMetRole: met, checkInAt: day(d), checkInLat: 23.03 + Math.random() / 10, checkInLng: 72.55 + Math.random() / 10, checkInAcc: 12,
-        notes: "Demo visit", nextSteps: "Share brochure",
+        prospectId: p.id, ownerId: u.id, createdById: u.id, kind: "Field visit", mode: "In-person", title: "Follow-up", meetingType: "Follow-up",
+        scheduledAt: day(d), status: "Completed", completedAt: day(d), outcome, attendees: met ? `Demo ${met}, ${met}` : null,
+        checkInAt: day(d), checkInLat: 23.03 + Math.random() / 10, checkInLng: 72.55 + Math.random() / 10, checkInAcc: 12,
+        minutes: "Demo visit", nextSteps: "Share brochure",
       },
     });
   }

@@ -26,7 +26,7 @@ export default async function MergePage({
     where: { id: pid },
     include: {
       stage: true, assignedTo: { select: { name: true } },
-      _count: { select: { statusHistory: true, visits: true, followUps: true, contacts: true, programmes: true } },
+      _count: { select: { statusHistory: true, meetings: true, followUps: true, contacts: true, programmes: true } },
     },
   });
   const primary = await load(id);
@@ -103,14 +103,14 @@ export default async function MergePage({
                 <tr><td className="td text-xs text-slate-500">Created</td><td className="td">{formatDate(primary.createdAt)}</td><td className="td text-slate-500">{formatDate(other.createdAt)}</td></tr>
                 <tr>
                   <td className="td text-xs text-slate-500">History</td>
-                  <td className="td text-xs">{primary._count.statusHistory} status changes · {primary._count.visits} visits · {primary._count.followUps} follow-ups · {primary._count.contacts} contacts</td>
-                  <td className="td text-xs text-slate-500">{other._count.statusHistory} status changes · {other._count.visits} visits · {other._count.followUps} follow-ups · {other._count.contacts} contacts</td>
+                  <td className="td text-xs">{primary._count.statusHistory} status changes · {primary._count.meetings} visits & meetings · {primary._count.followUps} follow-ups · {primary._count.contacts} contacts</td>
+                  <td className="td text-xs text-slate-500">{other._count.statusHistory} status changes · {other._count.meetings} visits & meetings · {other._count.followUps} follow-ups · {other._count.contacts} contacts</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <p className="my-4 text-sm text-slate-600">
-            Merging moves all status history, visits, follow-ups, contacts and programmes from {other.crmId} to {primary.crmId}, fills the
+            Merging moves all status history, visits & meetings, follow-ups, contacts and programmes from {other.crmId} to {primary.crmId}, fills the
             blank fields shown in green, and keeps {other.crmId} as an inactive record that points here. This is logged in the audit trail.
           </p>
           <div className="flex flex-wrap gap-2">

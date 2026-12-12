@@ -18,7 +18,7 @@ export function AppShell({
   // Forms have their own sticky Save bar at the bottom, so the tab bar steps aside there.
   const isForm = /\/(new|edit|merge)$/.test(pathname) || pathname === "/account";
   const pick = (...keys: string[]) => keys.map((k) => nav.find((n) => n.key === k)).find(Boolean);
-  const tabs = [pick("dashboard"), pick("schools", "prospects"), pick("followups"), pick("opportunities", "pipeline")].filter(Boolean) as NavItem[];
+  const tabs = [pick("dashboard"), pick("schools", "prospects"), pick("visits"), pick("followups"), pick("opportunities", "pipeline")].filter(Boolean) as NavItem[];
 
   const sidebar = (
     <div className="flex h-full flex-col bg-brand-900 text-slate-200">
@@ -112,5 +112,5 @@ export function AppShell({
 }
 
 const SHORT: Partial<Record<string, string>> = {
-  dashboard: "Home", prospects: "Prospects", schools: "Schools", followups: "Tasks", opportunities: "Deals", pipeline: "Pipeline",
+  dashboard: "Home", prospects: "Prospects", schools: "Schools", visits: "Visits", followups: "Tasks", opportunities: "Deals", pipeline: "Pipeline",
 };

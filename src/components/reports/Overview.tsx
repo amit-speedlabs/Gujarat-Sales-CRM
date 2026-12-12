@@ -5,6 +5,7 @@ import { OPEN_OPP_STAGES } from "@/lib/opportunity";
 import { bucketByMonth, changePct, dealStats, forecastByMonth, lastMonths, nextMonths, pct, previousPeriod } from "@/lib/analytics";
 import { formatINR } from "@/lib/format";
 import { compactINR, scopes, type ReportContext } from "./context";
+import { FIELD_VISITS_DONE, MEETINGS_HELD } from "@/lib/activity";
 
 export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
   const s = scopes(ctx);
@@ -17,8 +18,8 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
 
   const [prospects, visits, meetings, opps, openOpps] = await Promise.all([
     prisma.prospect.findMany({ where: { AND: [s.prospects, { createdAt: { gte: earliest } }] }, select: { createdAt: true } }),
-    prisma.visit.findMany({ where: { AND: [s.visits, { visitDate: { gte: earliest } }] }, select: { visitDate: true, checkInLat: true, userId: true, user: { select: { name: true } } } }),
-    prisma.meeting.findMany({ where: { AND: [s.meetings, { status: "Completed", completedAt: { gte: earliest } }] }, select: { completedAt: true } }),
+    prisma.meeting.findMany({ where: { AND: [s.meetings, FIELD_VISITS_DONE, { scheduledAt: { gte: earliest } }] }, select: { scheduledAt: true, checkInLat: true, owner: { select: { name: true } } } }),
+    prisma.meeting.findMany({ where: { AND: [s.meetings, MEETINGS_HELD, { completedAt: { gte: earliest } }] }, select: { completedAt: true } }),
     prisma.opportunity.findMany({
       where: { AND: [s.opps, { OR: [{ createdAt: { gte: earliest } }, { closedAt: { gte: earliest } }] }] },
       select: { stage: true, amount: true, probability: true, expectedCloseDate: true, createdAt: true, closedAt: true, owner: { select: { name: true } } },
@@ -32,8 +33,8 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
   const count = <T,>(xs: T[], d: (x: T) => Date | null, a: Date, b: Date) => xs.filter((x) => inR(d(x), a, b)).length;
   const newNow = count(prospects, (p) => p.createdAt, start, end);
   const newPrev = count(prospects, (p) => p.createdAt, prev.start, prev.end);
-  const visNow = visits.filter((v) => inR(v.visitDate, start, end));
-  const visPrev = count(visits, (v) => v.visitDate, prev.start, prev.end);
+  const visNow = visits.filter((v) => inR(v.scheduledAt, start, end));
+  const visPrev = count(visits, (v) => v.scheduledAt, prev.start, prev.end);
   const meetNow = count(meetings, (m) => m.completedAt, start, end);
   const meetPrev = count(meetings, (m) => m.completedAt, prev.start, prev.end);
   const oppNow = count(opps, (o) => o.createdAt, start, end);
@@ -50,9 +51,9 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
   for (const o of closedNow) if (o.stage === "Won") wonByOwner.set(o.owner.name, (wonByOwner.get(o.owner.name) ?? 0) + o.amount);
   const visitsByUser = new Map<string, { n: number; gps: number }>();
   for (const v of visNow) {
-    const r = visitsByUser.get(v.user.name) ?? { n: 0, gps: 0 };
+    const r = visitsByUser.get(v.owner.name) ?? { n: 0, gps: 0 };
     r.n++; if (v.checkInLat != null) r.gps++;
-    visitsByUser.set(v.user.name, r);
+    visitsByUser.set(v.owner.name, r);
   }
 
   return (
@@ -71,7 +72,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
         <Section title="New schools · 6 months"><ColumnChart points={bucketByMonth(prospects, (p) => p.createdAt, months)} /></Section>
-        <Section title="Visits · 6 months"><ColumnChart points={bucketByMonth(visits, (v) => v.visitDate, months)} /></Section>
+        <Section title="Visits · 6 months"><ColumnChart points={bucketByMonth(visits, (v) => v.scheduledAt, months)} /></Section>
         <Section title="Meetings held · 6 months"><ColumnChart points={bucketByMonth(meetings, (m) => m.completedAt, months)} /></Section>
         <Section title="Revenue won · 6 months"><ColumnChart format={compactINR} points={bucketByMonth(opps.filter((o) => o.stage === "Won"), (o) => o.closedAt, months, (o) => o.amount)} /></Section>
       </div>

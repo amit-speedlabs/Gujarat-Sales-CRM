@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/pwa/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Log a visit", short_name: "Log visit", url: "/visits/new", icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }] },
+      { name: "Log a visit or meeting", short_name: "Log visit", url: "/visits/new", icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }] },
       { name: "Follow-ups due today", short_name: "Tasks", url: "/followups", icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }] },
     ],
   };

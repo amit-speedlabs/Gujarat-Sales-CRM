@@ -1,67 +1,169 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Field, PageHeader, Section } from "@/components/ui";
+import { ActionForm } from "@/components/ActionForm";
 import { AttachmentGallery } from "@/components/Attachments";
 import { CheckOutButton } from "@/components/CheckOutButton";
+import { GpsCheckIn } from "@/components/GpsCheckIn";
+import { SearchSelect } from "@/components/SearchSelect";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import { getScope } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { canViewProspect } from "@/lib/scope";
+import { can } from "@/lib/roles";
+import { canEditProspect, canViewProspect } from "@/lib/scope";
+import { ACTIVITY_OUTCOMES, FOLLOWUP_TYPES, KIND_VISIT } from "@/lib/constants";
+import { activityLabel, isInPerson } from "@/lib/activity";
 import { formatDateTime, mapsLink } from "@/lib/format";
+import { getMasterData } from "@/server/queries";
+import { addActivityPhotos, cancelActivity, completeActivity, rescheduleActivity, reviewActivity } from "@/server/activity-actions";
 
-export default async function VisitDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ logged?: string }> }) {
+export default async function ActivityPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; logged?: string }> }) {
   const { id } = await params;
-  const { logged } = await searchParams;
+  const { saved, logged } = await searchParams;
   const { user, scopeUser, teamIds } = await getScope();
-  const v = await prisma.visit.findUnique({
+  const a = await prisma.meeting.findUnique({
     where: { id },
     include: {
-      prospect: true, user: { select: { id: true, name: true } },
+      prospect: true, owner: { select: { id: true, name: true } }, reviewedBy: { select: { name: true } },
       attachments: { include: { uploadedBy: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
     },
   });
-  if (!v) notFound();
-  const visible = teamIds.includes(v.userId) || canViewProspect(scopeUser, teamIds, v.prospect);
-  if (!visible) notFound();
-  const inMap = mapsLink(v.checkInLat, v.checkInLng);
-  const outMap = mapsLink(v.checkOutLat, v.checkOutLng);
-  const follow = v.followUpId ? await prisma.followUp.findUnique({ where: { id: v.followUpId } }) : null;
-  const minutes = v.checkInAt && v.checkOutAt ? Math.round((+v.checkOutAt - +v.checkInAt) / 60000) : null;
+  if (!a || !(teamIds.includes(a.ownerId) || canViewProspect(scopeUser, teamIds, a.prospect))) notFound();
+  const editable = teamIds.includes(a.ownerId) && canEditProspect(scopeUser, teamIds, a.prospect);
+  const canReview = can(user.role, "meetings.review") && a.status === "Completed" && a.ownerId !== user.id &&
+    (can(user.role, "prospects.viewAll") || teamIds.includes(a.ownerId));
+  const isVisit = a.kind === KIND_VISIT;
+  const noun = isVisit ? "visit" : "meeting";
+  const inPerson = isInPerson(a.mode);
+  const [follow, { stages }] = await Promise.all([
+    a.followUpId ? prisma.followUp.findUnique({ where: { id: a.followUpId } }) : Promise.resolve(null),
+    editable && a.status === "Scheduled" ? getMasterData() : Promise.resolve({ stages: [] as { id: string; name: string }[] }),
+  ]);
+  const inMap = mapsLink(a.checkInLat, a.checkInLng);
+  const outMap = mapsLink(a.checkOutLat, a.checkOutLng);
+  const minutesAtSchool = a.checkInAt && a.checkOutAt ? Math.round((+a.checkOutAt - +a.checkInAt) / 60000) : null;
+  const flash = saved === "scheduled" ? `${isVisit ? "Visit" : "Meeting"} scheduled.` : saved || logged ? `${isVisit ? "Visit" : "Meeting"} saved.${follow ? " Follow-up scheduled." : ""}` : null;
 
   return (
     <>
-      {logged && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Visit saved.{follow && " Follow-up scheduled."}</div>}
-      <PageHeader
-        title={v.prospect.schoolName}
-        subtitle={`${v.visitType} · ${formatDateTime(v.visitDate)} · ${v.user.name}`}
+      {flash && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{flash}</div>}
+      <PageHeader title={a.prospect.schoolName}
+        subtitle={`${activityLabel(a)} · ${a.title !== a.meetingType ? `${a.title} · ` : ""}${a.meetingType} · ${formatDateTime(a.scheduledAt)} · ${a.owner.name}`}
         actions={<>
-          {v.userId === user.id && v.checkInAt && !v.checkOutAt && <CheckOutButton visitId={v.id} />}
-          <Link href={`/prospects/${v.prospectId}`} className="btn-secondary">Open school</Link>
-        </>}
-      />
+          {a.ownerId === user.id && a.checkInAt && !a.checkOutAt && <CheckOutButton activityId={a.id} />}
+          <Link href={`/prospects/${a.prospectId}`} className="btn-secondary">Open school</Link>
+        </>} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Section title="Visit report">
+          <Section title="Details">
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Purpose" value={v.purpose} />
-              <Field label="Outcome" value={v.outcome} />
-              <Field label="Person met" value={[v.personMet, v.personMetRole].filter(Boolean).join(", ")} />
-              <Field label="Next follow-up" value={follow && `${follow.type} · ${formatDateTime(follow.dueAt)} (${follow.status})`} />
-              <div className="sm:col-span-2"><Field label="Discussion notes" value={v.notes && <span className="whitespace-pre-line">{v.notes}</span>} /></div>
-              <div className="sm:col-span-2"><Field label="Next steps" value={v.nextSteps && <span className="whitespace-pre-line">{v.nextSteps}</span>} /></div>
+              <Field label="Type" value={activityLabel(a)} />
+              <Field label="Status" value={a.status} />
+              <Field label="Purpose" value={a.meetingType} />
+              <Field label="Duration" value={a.durationMins && `${a.durationMins} min`} />
+              <Field label={inPerson ? "Location" : "Link / number"} value={a.location} />
+              <Field label={a.status === "Scheduled" ? "Who you will meet" : "Person met / attendees"} value={a.attendees} />
+              <div className="sm:col-span-2"><Field label="Agenda / purpose notes" value={a.agenda && <span className="whitespace-pre-line">{a.agenda}</span>} /></div>
             </dl>
           </Section>
-          <Section title={`Photos & files (${v.attachments.length})`}>
-            <AttachmentGallery files={v.attachments} />
-          </Section>
+          {a.status !== "Scheduled" && (
+            <Section title="Outcome">
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Outcome" value={a.outcome} />
+                <Field label="Recorded" value={formatDateTime(a.completedAt)} />
+                <Field label="Next follow-up" value={follow && `${follow.type} · ${formatDateTime(follow.dueAt)} (${follow.status})`} />
+                <div className="sm:col-span-2"><Field label="Discussion notes" value={a.minutes && <span className="whitespace-pre-line">{a.minutes}</span>} /></div>
+                <div className="sm:col-span-2"><Field label="Next steps" value={a.nextSteps && <span className="whitespace-pre-line">{a.nextSteps}</span>} /></div>
+              </dl>
+            </Section>
+          )}
+          {(a.attachments.length > 0 || (editable && a.status === "Completed")) && (
+            <Section title={`Photos & files (${a.attachments.length})`}>
+              <AttachmentGallery files={a.attachments} />
+              {editable && a.status === "Completed" && (
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  <ActionForm action={addActivityPhotos} submitLabel="Save photos" submitClassName="btn-secondary" pendingLabel="Uploading…">
+                    <input type="hidden" name="id" value={a.id} />
+                    <PhotoPicker name="files" label="Add more photos" />
+                  </ActionForm>
+                </div>
+              )}
+            </Section>
+          )}
+          {a.reviewComment && (
+            <Section title="Manager review">
+              <p className="whitespace-pre-line text-sm">{a.reviewComment}</p>
+              <p className="mt-1 text-xs text-slate-500">{a.reviewedBy?.name} · {formatDateTime(a.reviewedAt)}</p>
+            </Section>
+          )}
+          {editable && a.status === "Scheduled" && (
+            <Section title="Record the outcome">
+              <ActionForm action={completeActivity} submitLabel="Mark done" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input type="hidden" name="id" value={a.id} />
+                {inPerson && <div className="sm:col-span-2"><GpsCheckIn hint="At the school? Check in to record your location." /></div>}
+                <div className="sm:col-span-2">
+                  <label className="label">Outcome *</label>
+                  <SearchSelect name="outcome" className="input" defaultValue="" required>
+                    <option value="" disabled>Select…</option>
+                    {ACTIVITY_OUTCOMES.map((o) => <option key={o}>{o}</option>)}
+                  </SearchSelect>
+                </div>
+                <div className="sm:col-span-2"><label className="label">Person met / attendees</label><input name="attendees" defaultValue={a.attendees ?? ""} className="input" /></div>
+                <div className="sm:col-span-2"><label className="label">Discussion notes{!isVisit && " *"}</label><textarea name="minutes" rows={4} className="input" required={!isVisit} /></div>
+                <div className="sm:col-span-2"><label className="label">Next steps</label><textarea name="nextSteps" rows={2} className="input" /></div>
+                <div><label className="label">Next follow-up</label><input name="nextFollowUpAt" type="datetime-local" className="input" /></div>
+                <div><label className="label">Follow-up type</label><SearchSelect name="nextFollowUpType" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</SearchSelect></div>
+                <div className="sm:col-span-2"><PhotoPicker name="files" label={`Photos from the ${noun}`} /></div>
+                <div className="sm:col-span-2"><label className="label">Documents (optional)</label><input type="file" name="files" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" className="text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm" /></div>
+                <div>
+                  <label className="label">Change sales status (optional)</label>
+                  <SearchSelect name="stageId" className="input" defaultValue="">
+                    <option value="">Keep automatic</option>
+                    {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </SearchSelect>
+                </div>
+                <div><label className="label">Reason for the change</label><input name="stageRemarks" className="input" /></div>
+              </ActionForm>
+            </Section>
+          )}
         </div>
-        <Section title="Location">
-          <dl className="space-y-3">
-            <Field label="Check-in" value={v.checkInAt ? <>{formatDateTime(v.checkInAt)}{inMap && <> · <a className="text-brand-600 hover:underline" href={inMap} target="_blank" rel="noreferrer">map</a></>}{v.checkInAcc != null && <span className="text-xs text-slate-500"> (±{Math.round(v.checkInAcc)} m)</span>}</> : <span className="text-amber-700">No GPS check-in</span>} />
-            <Field label="Check-out" value={v.checkOutAt && <>{formatDateTime(v.checkOutAt)}{outMap && <> · <a className="text-brand-600 hover:underline" href={outMap} target="_blank" rel="noreferrer">map</a></>}</>} />
-            <Field label="Time at school" value={minutes != null && `${minutes} min`} />
-            <Field label="School address" value={[v.prospect.address, v.prospect.area, v.prospect.city].filter(Boolean).join(", ")} />
-          </dl>
-        </Section>
+        <div className="space-y-6">
+          {(inPerson && (a.checkInAt || a.status === "Completed")) && (
+            <Section title="Location">
+              <dl className="space-y-3">
+                <Field label="Check-in" value={a.checkInAt ? <>{formatDateTime(a.checkInAt)}{inMap && <> · <a className="text-brand-600 hover:underline" href={inMap} target="_blank" rel="noreferrer">map</a></>}{a.checkInAcc != null && <span className="text-xs text-slate-500"> (±{Math.round(a.checkInAcc)} m)</span>}</> : <span className="text-amber-700">No GPS check-in</span>} />
+                <Field label="Check-out" value={a.checkOutAt && <>{formatDateTime(a.checkOutAt)}{outMap && <> · <a className="text-brand-600 hover:underline" href={outMap} target="_blank" rel="noreferrer">map</a></>}</>} />
+                <Field label="Time at school" value={minutesAtSchool != null && `${minutesAtSchool} min`} />
+                <Field label="School address" value={[a.prospect.address, a.prospect.area, a.prospect.city].filter(Boolean).join(", ")} />
+              </dl>
+            </Section>
+          )}
+          {canReview && !a.reviewedById && (
+            <Section title={`Review this ${noun}`}>
+              <ActionForm action={reviewActivity} submitLabel="Save review">
+                <input type="hidden" name="id" value={a.id} />
+                <textarea name="reviewComment" rows={3} className="input" placeholder="Feedback for the salesperson" required />
+              </ActionForm>
+            </Section>
+          )}
+          {editable && a.status === "Scheduled" && (
+            <>
+              <Section title="Reschedule">
+                <ActionForm action={rescheduleActivity} submitLabel="Reschedule" submitClassName="btn-secondary">
+                  <input type="hidden" name="id" value={a.id} />
+                  <input name="scheduledAt" type="datetime-local" className="input" required />
+                  <input name="reason" className="input" placeholder="Reason (optional)" />
+                </ActionForm>
+              </Section>
+              <Section title={`Cancel ${noun}`}>
+                <ActionForm action={cancelActivity} submitLabel={`Cancel ${noun}`} submitClassName="btn-danger" confirm={`Cancel this ${noun}?`}>
+                  <input type="hidden" name="id" value={a.id} />
+                  <input name="reason" className="input" placeholder="Reason" required />
+                </ActionForm>
+              </Section>
+            </>
+          )}
+        </div>
       </div>
     </>
   );

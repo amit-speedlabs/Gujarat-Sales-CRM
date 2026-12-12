@@ -17,14 +17,13 @@ export async function QualityTab({ ctx }: { ctx: ReportContext }) {
       stage: { select: { name: true, isClosed: true } },
       assignedTo: { select: { name: true } },
       _count: { select: { contacts: true } },
-      visits: { select: { visitDate: true }, orderBy: { visitDate: "desc" }, take: 1 },
       meetings: { select: { scheduledAt: true }, orderBy: { scheduledAt: "desc" }, take: 1 },
       statusHistory: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
   const scored = schools.map((p) => {
     const { score, missing } = profileCompleteness({ ...p, contactsCount: p._count.contacts });
-    const last = Math.max(p.createdAt.getTime(), p.visits[0]?.visitDate.getTime() ?? 0, p.meetings[0]?.scheduledAt.getTime() ?? 0, p.statusHistory[0]?.createdAt.getTime() ?? 0);
+    const last = Math.max(p.createdAt.getTime(), p.meetings[0]?.scheduledAt.getTime() ?? 0, p.statusHistory[0]?.createdAt.getTime() ?? 0);
     return { p, score, missing, last: new Date(Math.min(last, Date.now())) };
   });
   const n = scored.length;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FIELD_VISITS_DONE } from "@/lib/activity";
 import { PageHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { getScope } from "@/lib/auth";
@@ -18,7 +19,7 @@ export default async function TeamPage() {
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
     }),
     prisma.prospect.groupBy({ by: ["assignedToId"], where: { isActive: true }, _count: true }),
-    prisma.visit.groupBy({ by: ["userId"], where: { visitDate: { gte: new Date(Date.now() - 30 * 864e5) } }, _count: true }),
+    prisma.meeting.groupBy({ by: ["ownerId"], where: { ...FIELD_VISITS_DONE, scheduledAt: { gte: new Date(Date.now() - 30 * 864e5) } }, _count: true }),
   ]);
   return (
     <>
@@ -38,7 +39,7 @@ export default async function TeamPage() {
               </div>
               <div className="mt-2 text-sm text-slate-700">{isRole(u.role) ? ROLES[u.role] : u.role}{u.manager ? <span className="text-slate-500"> · reports to {u.manager.name}</span> : null}</div>
               <div className="mt-1 text-xs text-slate-500">
-                {counts.find((c) => c.assignedToId === u.id)?._count ?? 0} prospects · {visits.find((c) => c.userId === u.id)?._count ?? 0} visits in 30 days
+                {counts.find((c) => c.assignedToId === u.id)?._count ?? 0} prospects · {visits.find((c) => c.ownerId === u.id)?._count ?? 0} visits in 30 days
                 {u.states ? ` · ${u.states.split(",").filter(Boolean).join(", ")}` : ""}
               </div>
             </>
@@ -65,7 +66,7 @@ export default async function TeamPage() {
                 <td className="td">{u.manager?.name ?? "—"}</td>
                 <td className="td text-xs">{u.states.split(",").filter(Boolean).join(", ") || "—"}</td>
                 <td className="td text-right tabular-nums">{counts.find((c) => c.assignedToId === u.id)?._count ?? 0}</td>
-                <td className="td text-right tabular-nums">{visits.find((c) => c.userId === u.id)?._count ?? 0}</td>
+                <td className="td text-right tabular-nums">{visits.find((c) => c.ownerId === u.id)?._count ?? 0}</td>
                 <td className="td">{u.isActive ? <span className="badge bg-emerald-50 text-emerald-700 ring-emerald-200">Active</span> : <span className="badge bg-slate-100 text-slate-600 ring-slate-200">Inactive</span>}</td>
               </tr>
             ))}

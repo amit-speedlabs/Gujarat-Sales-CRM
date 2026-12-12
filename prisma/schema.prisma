@@ -12,27 +12,26 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  phone        String?
-  passwordHash String
-  role         String // see src/lib/roles.ts
-  managerId    String?
-  manager      User?    @relation("Reporting", fields: [managerId], references: [id])
-  reports      User[]   @relation("Reporting")
+  id                 String   @id @default(cuid())
+  name               String
+  email              String   @unique
+  phone              String?
+  passwordHash       String
+  role               String // see src/lib/roles.ts
+  managerId          String?
+  manager            User?    @relation("Reporting", fields: [managerId], references: [id])
+  reports            User[]   @relation("Reporting")
   // Comma-separated states this user covers (State Head / RSM regional scope)
-  states       String   @default("")
-  isActive     Boolean  @default(true)
-  mustChangePassword Boolean @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  states             String   @default("")
+  isActive           Boolean  @default(true)
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   assignedProspects Prospect[]      @relation("AssignedTo")
   managedProspects  Prospect[]      @relation("ReportingManager")
   createdProspects  Prospect[]      @relation("CreatedBy")
   statusChanges     StatusHistory[]
-  visits            Visit[]
   followUps         FollowUp[]      @relation("FollowUpAssignee")
   createdFollowUps  FollowUp[]      @relation("FollowUpCreator")
   auditLogs         AuditLog[]
@@ -74,11 +73,11 @@ model Channel {
 }
 
 model Programme {
-  id        String               @id @default(cuid())
-  name      String               @unique
+  id        String              @id @default(cuid())
+  name      String              @unique
   code      String?
-  order     Int                  @default(0)
-  isActive  Boolean              @default(true)
+  order     Int                 @default(0)
+  isActive  Boolean             @default(true)
   prospects ProspectProgramme[]
   oppLines  OpportunityLine[]
 }
@@ -89,78 +88,77 @@ model Counter {
 }
 
 model Prospect {
-  id     String @id @default(cuid())
-  crmId  String @unique
+  id                  String      @id @default(cuid())
+  crmId               String      @unique
   // Basic information
-  schoolName  String
-  nameKey     String // normalised name used for duplicate detection
-  category    String? // board: see BOARDS in src/lib/school-profile.ts
-  schoolType  String? // Private, Government, Semi-Government, Trust-managed, Chain School
-  website     String?
-  email       String?
-  phone       String?
-  phoneKey    String? // last 10 digits
-  address     String?
-  pinCode     String?
+  schoolName          String
+  nameKey             String // normalised name used for duplicate detection
+  category            String? // board: see BOARDS in src/lib/school-profile.ts
+  schoolType          String? // Private, Government, Semi-Government, Trust-managed, Chain School
+  website             String?
+  email               String?
+  phone               String?
+  phoneKey            String? // last 10 digits
+  address             String?
+  pinCode             String?
   // Geography
-  country     String  @default("India")
-  state       String?
-  district    String?
-  city        String?
-  area        String?
-  latitude    Float?
-  longitude   Float?
-  mapsUrl     String?
+  country             String      @default("India")
+  state               String?
+  district            String?
+  city                String?
+  area                String?
+  latitude            Float?
+  longitude           Float?
+  mapsUrl             String?
   // Profile
-  studentCount   Int?
-  branchCount    Int?
-  grades         String  @default("") // comma-separated NEP stage keys, see src/lib/nep-stages.ts
-  affiliationNo  String?
-  managementName String?
-  principalName  String?
-  principalPhone String?
-  principalEmail String?
-  coordinatorName  String?
-  coordinatorPhone String?
-  coordinatorEmail String?
+  studentCount        Int?
+  branchCount         Int?
+  grades              String      @default("") // comma-separated NEP stage keys, see src/lib/nep-stages.ts
+  affiliationNo       String?
+  managementName      String?
+  principalName       String?
+  principalPhone      String?
+  principalEmail      String?
+  coordinatorName     String?
+  coordinatorPhone    String?
+  coordinatorEmail    String?
   mediumOfInstruction String?
   establishedYear     Int?
   teacherCount        Int?
   feeMin              Int? // annual tuition fee per student (₹), lower end
   feeMax              Int? // upper end
-  facilities          String  @default("") // comma-separated, see FACILITIES
+  facilities          String      @default("") // comma-separated, see FACILITIES
   currentPartners     String? // ed-tech / coaching partners already working with the school
   // Lead information
-  leadSourceId       String?
-  leadSource         LeadSource? @relation(fields: [leadSourceId], references: [id])
-  channelId          String?
-  channel            Channel?    @relation(fields: [channelId], references: [id])
-  assignedToId       String?
-  assignedTo         User?       @relation("AssignedTo", fields: [assignedToId], references: [id])
-  reportingManagerId String?
-  reportingManager   User?       @relation("ReportingManager", fields: [reportingManagerId], references: [id])
-  createdById        String
-  createdBy          User        @relation("CreatedBy", fields: [createdById], references: [id])
-  priority           String      @default("Warm") // Hot, Warm, Cold
-  estimatedPotential Float?
-  remarks            String?
-  programmeOther     String?
+  leadSourceId        String?
+  leadSource          LeadSource? @relation(fields: [leadSourceId], references: [id])
+  channelId           String?
+  channel             Channel?    @relation(fields: [channelId], references: [id])
+  assignedToId        String?
+  assignedTo          User?       @relation("AssignedTo", fields: [assignedToId], references: [id])
+  reportingManagerId  String?
+  reportingManager    User?       @relation("ReportingManager", fields: [reportingManagerId], references: [id])
+  createdById         String
+  createdBy           User        @relation("CreatedBy", fields: [createdById], references: [id])
+  priority            String      @default("Warm") // Hot, Warm, Cold
+  estimatedPotential  Float?
+  remarks             String?
+  programmeOther      String?
   // Pipeline
-  stageId        String
-  stage          SalesStage  @relation(fields: [stageId], references: [id])
-  stageChangedAt DateTime    @default(now())
+  stageId             String
+  stage               SalesStage  @relation(fields: [stageId], references: [id])
+  stageChangedAt      DateTime    @default(now())
   // Merge bookkeeping: merged records are kept (inactive) for traceability
-  mergedIntoId String?
-  mergedInto   Prospect?  @relation("Merge", fields: [mergedIntoId], references: [id])
-  mergedFrom   Prospect[] @relation("Merge")
-  isActive     Boolean    @default(true)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  mergedIntoId        String?
+  mergedInto          Prospect?   @relation("Merge", fields: [mergedIntoId], references: [id])
+  mergedFrom          Prospect[]  @relation("Merge")
+  isActive            Boolean     @default(true)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   programmes    ProspectProgramme[]
   contacts      Contact[]
   statusHistory StatusHistory[]
-  visits        Visit[]
   followUps     FollowUp[]
   meetings      Meeting[]
   opportunities Opportunity[]
@@ -187,17 +185,17 @@ model ProspectProgramme {
 }
 
 model Contact {
-  id          String   @id @default(cuid())
-  prospectId  String
-  prospect    Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
-  name        String
-  designation String?
-  phone       String?
-  email       String?
-  department  String? // subject / section for faculty
-  isDecisionMaker Boolean @default(false)
-  notes       String?
-  createdAt   DateTime @default(now())
+  id              String   @id @default(cuid())
+  prospectId      String
+  prospect        Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  name            String
+  designation     String?
+  phone           String?
+  email           String?
+  department      String? // subject / section for faculty
+  isDecisionMaker Boolean  @default(false)
+  notes           String?
+  createdAt       DateTime @default(now())
 }
 
 model StatusHistory {
@@ -216,37 +214,10 @@ model StatusHistory {
   @@index([prospectId, createdAt])
 }
 
-model Visit {
-  id         String   @id @default(cuid())
-  prospectId String
-  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
-  userId     String
-  user       User     @relation(fields: [userId], references: [id])
-  visitDate  DateTime
-  visitType  String   @default("Follow-up Visit") // see VISIT_TYPES
-  purpose    String?
-  // GPS check-in / check-out captured from the device
-  checkInAt     DateTime?
-  checkInLat    Float?
-  checkInLng    Float?
-  checkInAcc    Float? // metres
-  checkOutAt    DateTime?
-  checkOutLat   Float?
-  checkOutLng   Float?
-  personMet     String?
-  personMetRole String?
-  outcome       String? // see VISIT_OUTCOMES
-  notes         String?
-  nextSteps     String?
-  followUpId    String? // follow-up auto-created from "next follow-up"
-  createdAt     DateTime @default(now())
-
-  attachments Attachment[]
-
-  @@index([userId, visitDate])
-  @@index([prospectId])
-}
-
+// One "Visits & Meetings" activity (the sidebar tab at /visits). kind = "Field visit" (a rep's
+// visit to the school, with GPS check-in) or "Meeting" (a planned conversation, in person,
+// online or by phone). Either kind can be logged as done right away or scheduled and completed
+// later. Old Visit rows were folded in by migration 20261212130000 (backup table "VisitArchive").
 model Meeting {
   id            String    @id @default(cuid())
   prospectId    String
@@ -255,7 +226,8 @@ model Meeting {
   owner         User      @relation("MeetingOwner", fields: [ownerId], references: [id])
   createdById   String
   title         String
-  meetingType   String // see MEETING_TYPES
+  kind          String    @default("Meeting") // see ACTIVITY_KINDS: Field visit, Meeting
+  meetingType   String // purpose, see ACTIVITY_PURPOSES
   mode          String    @default("In-person") // In-person, Online, Phone
   scheduledAt   DateTime
   durationMins  Int?
@@ -263,10 +235,19 @@ model Meeting {
   attendees     String? // school-side attendees
   agenda        String?
   status        String    @default("Scheduled") // Scheduled, Completed, Cancelled
-  outcome       String? // see MEETING_OUTCOMES
+  outcome       String? // see ACTIVITY_OUTCOMES
   minutes       String? // discussion notes / minutes of meeting
   nextSteps     String?
   completedAt   DateTime?
+  // GPS check-in / check-out captured from the device (in-person only)
+  checkInAt     DateTime?
+  checkInLat    Float?
+  checkInLng    Float?
+  checkInAcc    Float? // metres
+  checkOutAt    DateTime?
+  checkOutLat   Float?
+  checkOutLng   Float?
+  followUpId    String? // follow-up auto-created from "next follow-up"
   reviewedById  String?
   reviewedBy    User?     @relation("MeetingReviewer", fields: [reviewedById], references: [id])
   reviewedAt    DateTime?
@@ -278,6 +259,7 @@ model Meeting {
 
   @@index([ownerId, scheduledAt])
   @@index([prospectId])
+  @@index([kind, status, scheduledAt])
 }
 
 model Opportunity {
@@ -324,20 +306,18 @@ model OpportunityLine {
 }
 
 model Attachment {
-  id           String    @id @default(cuid())
+  id           String          @id @default(cuid())
   prospectId   String
-  prospect     Prospect  @relation(fields: [prospectId], references: [id], onDelete: Cascade)
-  visitId      String?
-  visit        Visit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  prospect     Prospect        @relation(fields: [prospectId], references: [id], onDelete: Cascade)
   meetingId    String?
-  meeting      Meeting?  @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  meeting      Meeting?        @relation(fields: [meetingId], references: [id], onDelete: SetNull)
   uploadedById String
-  uploadedBy   User      @relation(fields: [uploadedById], references: [id])
+  uploadedBy   User            @relation(fields: [uploadedById], references: [id])
   fileName     String
   mimeType     String
   size         Int
   caption      String?
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime        @default(now())
   blob         AttachmentData?
 
   @@index([prospectId])

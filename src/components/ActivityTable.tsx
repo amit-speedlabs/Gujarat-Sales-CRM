@@ -13,7 +13,7 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
     {/* Phones: one card per salesperson instead of an 11-column table. */}
     <div className="-mx-1 space-y-2 md:hidden">
       {rows.map((r) => (
-        <Link key={r.userId} href={`/visits?from=${from}&to=${to}&owner=${r.userId}`} className="block rounded-lg border border-slate-100 p-3 active:bg-slate-50">
+        <Link key={r.userId} href={`/visits?view=done&from=${from}&to=${to}&owner=${r.userId}`} className="block rounded-lg border border-slate-100 p-3 active:bg-slate-50">
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-medium text-slate-900">{r.name}</span>
             <span className="text-xs text-slate-500">{isRole(r.role) ? ROLES[r.role] : r.role}</span>
@@ -48,7 +48,7 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
             <tr key={r.userId} className="hover:bg-slate-50">
-              <td className="td whitespace-nowrap"><Link href={`/visits?from=${from}&to=${to}&owner=${r.userId}`} className="font-medium hover:text-brand-600">{r.name}</Link><div className="text-xs text-slate-500">{isRole(r.role) ? ROLES[r.role] : r.role}</div></td>
+              <td className="td whitespace-nowrap"><Link href={`/visits?view=done&from=${from}&to=${to}&owner=${r.userId}`} className="font-medium hover:text-brand-600">{r.name}</Link><div className="text-xs text-slate-500">{isRole(r.role) ? ROLES[r.role] : r.role}</div></td>
               <td className="td text-right tabular-nums">{r.visits}</td>
               <td className="td text-right tabular-nums">{r.schoolsVisited}</td>
               <td className="td text-right tabular-nums">{r.visits ? `${Math.round((r.gpsVisits / r.visits) * 100)}%` : "—"}</td>

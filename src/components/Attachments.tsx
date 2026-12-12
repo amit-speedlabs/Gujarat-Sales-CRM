@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { compressFormImages } from "@/lib/client-image";
-import { uploadAttachments } from "@/server/visit-actions";
+import { uploadAttachments } from "@/server/activity-actions";
 
 type File = { id: string; fileName: string; mimeType: string; size: number; caption: string | null; createdAt: Date | string; uploadedBy: { name: string } };
 
