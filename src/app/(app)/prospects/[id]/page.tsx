@@ -80,7 +80,7 @@ export default async function ProspectDetailPage({
               <Field label="Website" value={p.website && <a className="text-brand-600 hover:underline" href={p.website} target="_blank" rel="noreferrer">{p.website}</a>} />
               <Field label="Affiliation no." value={p.affiliationNo} />
               <Field label="Management / trust" value={p.managementName} />
-              <Field label="Grades (NEP stages)" value={formatStages(p.grades)} />
+              <Field label="Grades" value={formatStages(p.grades)} />
               <Field label="Current partners" value={p.currentPartners} />
               <div className="sm:col-span-2">
                 <dt className="text-xs text-slate-500">Facilities</dt>
