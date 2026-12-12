@@ -7,6 +7,7 @@ import { FOLLOWUP_TYPES, VISIT_OUTCOMES, VISIT_TYPES } from "@/lib/constants";
 import { Icon } from "./Icon";
 import { compressFormImages } from "@/lib/client-image";
 import { SearchSelect } from "@/components/SearchSelect";
+import { PhotoPicker } from "@/components/PhotoPicker";
 
 type Opt = { id: string; label: string };
 
@@ -21,7 +22,6 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
   const [geo, setGeo] = useState<{ lat: number; lng: number; acc: number; at: string } | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const [previews, setPreviews] = useState<string[]>([]);
   const [changeStage, setChangeStage] = useState(false);
   const [preparing, setPreparing] = useState(false);
 
@@ -48,8 +48,6 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
-        const photos = (form.elements.namedItem("photos") as HTMLInputElement).files;
-        if (photos && photos.length > 6) return setGeoError("Attach at most 6 photos per visit.");
         setPreparing(true);
         const fd = await compressFormImages(new FormData(form));
         setPreparing(false);
@@ -149,21 +147,7 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
             </SearchSelect>
           </div>
         </div>
-        <div>
-          <span className="label">Photos</span>
-          <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600 hover:border-brand-400">
-            <Icon name="upload" className="h-5 w-5" />
-            Take or attach photos (up to 6; resized automatically)
-            <input type="file" name="photos" accept="image/*" capture="environment" multiple className="sr-only"
-              onChange={(e) => setPreviews(Array.from(e.target.files ?? []).map((f) => URL.createObjectURL(f)))} />
-          </label>
-          {previews.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {previews.map((src) => <img key={src} src={src} alt="" className="h-20 w-20 rounded-lg object-cover" />)}
-            </div>
-          )}
-        </div>
+        <PhotoPicker name="photos" />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={changeStage} onChange={(e) => setChangeStage(e.target.checked)} className="accent-brand-600" />
           Also update the school&apos;s sales status

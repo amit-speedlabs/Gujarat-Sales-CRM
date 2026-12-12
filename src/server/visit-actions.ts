@@ -9,6 +9,7 @@ import { num, str } from "@/lib/format";
 import { STAGE_FOR, VISIT_TYPES } from "@/lib/constants";
 import { advanceStage } from "./stage";
 import { saveUploads, validateUpload } from "./storage";
+import { MAX_PHOTOS_PER_ENTRY } from "@/lib/upload-limits";
 import { getEditableProspect } from "./queries";
 
 export type FormState = { error?: string; ok?: boolean };
@@ -30,6 +31,7 @@ export async function createVisit(_prev: FormState | undefined, fd: FormData): P
   const personMet = str(fd.get("personMet"));
 
   const photos = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (photos.length > MAX_PHOTOS_PER_ENTRY) return { error: `Attach at most ${MAX_PHOTOS_PER_ENTRY} photos per visit.` };
   for (const f of photos) {
     const err = validateUpload(f);
     if (err) return { error: err };
