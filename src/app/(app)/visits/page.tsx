@@ -111,9 +111,12 @@ export default async function VisitsAndMeetingsPage({ searchParams }: { searchPa
   return (
     <>
       <PageHeader title="Visits & Meetings" subtitle={isManager ? "Field visits and meetings across your team" : "Your field visits and meetings with schools"}
-        actions={can(user.role, "prospects.edit") && <>
+        actions={<>
+          <Link href="/daily-report" className="btn-secondary"><Icon name="chat" /> Daily report</Link>
+          {can(user.role, "prospects.edit") && <>
           <Link href="/visits/new?kind=meeting" className="btn-secondary"><Icon name="users" /> Schedule meeting</Link>
           <Link href="/visits/new" className="btn-primary"><Icon name="plus" /> Log visit</Link>
+          </>}
         </>} />
 
       <div className="mb-3 flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm">

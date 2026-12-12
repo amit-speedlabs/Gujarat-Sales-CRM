@@ -31,6 +31,9 @@ describe("navigation", () => {
   it("every role sees the dashboard", () => {
     for (const r of ROLE_KEYS) expect(navKeys(r)[0]).toBe("dashboard");
   });
+  it("every role can open the daily report", () => {
+    for (const r of ROLE_KEYS) expect(navKeys(r)).toContain("daily-report");
+  });
   it("sales executives get field modules only", () => {
     const keys = navKeys("SALES_EXEC");
     expect(keys).toContain("prospects");
@@ -47,8 +50,8 @@ describe("navigation", () => {
     expect(keys).not.toContain("prospects");
     expect(keys).not.toContain("settings");
   });
-  it("super admin sees all 11 modules", () => {
-    expect(navKeys("SUPER_ADMIN")).toHaveLength(11);
+  it("super admin sees all 12 modules", () => {
+    expect(navKeys("SUPER_ADMIN")).toHaveLength(12);
   });
   it("visits and meetings are one tab", () => {
     const nav = navForRole("SALES_EXEC");
