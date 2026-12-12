@@ -6,6 +6,7 @@ import { saveUser } from "@/server/user-actions";
 import { ROLES } from "@/lib/roles";
 import { STATES } from "@/lib/geo";
 import { checkEmail, checkPhone } from "@/lib/contact-validation";
+import { SearchSelect } from "@/components/SearchSelect";
 
 type U = { id: string; name: string; email: string; phone: string | null; role: string; managerId: string | null; states: string; isActive: boolean };
 
@@ -49,16 +50,16 @@ export function UserForm({ user, managers }: { user?: U; managers: { id: string;
       </div>
       <div>
         <label className="label">Role *</label>
-        <select name="role" defaultValue={user?.role ?? "SALES_EXEC"} className="input">
+        <SearchSelect name="role" defaultValue={user?.role ?? "SALES_EXEC"} className="input">
           {Object.entries(ROLES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
+        </SearchSelect>
       </div>
       <div>
         <label className="label">Reporting manager</label>
-        <select name="managerId" defaultValue={user?.managerId ?? ""} className="input">
+        <SearchSelect name="managerId" defaultValue={user?.managerId ?? ""} className="input">
           <option value="">None</option>
           {managers.filter((m) => m.id !== user?.id).map((m) => <option key={m.id} value={m.id}>{m.name} ({ROLES[m.role as keyof typeof ROLES] ?? m.role})</option>)}
-        </select>
+        </SearchSelect>
       </div>
       <div>
         <label className="label">{user ? "Reset password" : "Initial password *"}</label>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { istDateString } from "@/lib/format";
+import { SearchSelect } from "@/components/SearchSelect";
 
 /** GET form with from/to dates, an optional salesperson picker and quick presets. */
 export function RangeFilter({
@@ -30,10 +31,10 @@ export function RangeFilter({
       {owners && (
         <div className="min-w-[10rem] flex-1 sm:flex-none">
           <label className="label" htmlFor="owner">Salesperson</label>
-          <select id="owner" name="owner" defaultValue={owner ?? ""} className="input">
+          <SearchSelect id="owner" name="owner" defaultValue={owner ?? ""} className="input">
             <option value="">Everyone</option>
             {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          </SearchSelect>
         </div>
       )}
       <button className="btn-secondary">Apply</button>

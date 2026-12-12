@@ -6,6 +6,7 @@ import { createVisit } from "@/server/visit-actions";
 import { FOLLOWUP_TYPES, VISIT_OUTCOMES, VISIT_TYPES } from "@/lib/constants";
 import { Icon } from "./Icon";
 import { compressFormImages } from "@/lib/client-image";
+import { SearchSelect } from "@/components/SearchSelect";
 
 type Opt = { id: string; label: string };
 
@@ -68,10 +69,10 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
       <section className="card space-y-4 p-4 sm:p-5">
         <div>
           <label className="label" htmlFor="prospectId">School <span className="text-rose-500">*</span></label>
-          <select id="prospectId" name="prospectId" defaultValue={defaultProspectId ?? ""} className="input" required>
+          <SearchSelect id="prospectId" name="prospectId" defaultValue={defaultProspectId ?? ""} className="input" required>
             <option value="" disabled>Select school…</option>
             {schools.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
+          </SearchSelect>
           <p className="mt-1 text-xs text-slate-500">Not listed? <Link href="/prospects/new" className="text-brand-600 hover:underline">Add the school first</Link>.</p>
         </div>
 
@@ -97,9 +98,9 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="visitType">Visit type <span className="text-rose-500">*</span></label>
-            <select id="visitType" name="visitType" className="input" defaultValue="Follow-up Visit">
+            <SearchSelect id="visitType" name="visitType" className="input" defaultValue="Follow-up Visit">
               {VISIT_TYPES.map((t) => <option key={t}>{t}</option>)}
-            </select>
+            </SearchSelect>
           </div>
           <div>
             <label className="label" htmlFor="visitDate">Visit date & time</label>
@@ -123,10 +124,10 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
       <section className="card space-y-4 p-4 sm:p-5">
         <div>
           <label className="label" htmlFor="outcome">Outcome <span className="text-rose-500">*</span></label>
-          <select id="outcome" name="outcome" className="input" defaultValue="" required>
+          <SearchSelect id="outcome" name="outcome" className="input" defaultValue="" required>
             <option value="" disabled>Select outcome…</option>
             {VISIT_OUTCOMES.map((t) => <option key={t}>{t}</option>)}
-          </select>
+          </SearchSelect>
         </div>
         <div>
           <label className="label" htmlFor="notes">Discussion notes</label>
@@ -143,9 +144,9 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
           </div>
           <div>
             <label className="label" htmlFor="nextFollowUpType">Follow-up type</label>
-            <select id="nextFollowUpType" name="nextFollowUpType" className="input">
+            <SearchSelect id="nextFollowUpType" name="nextFollowUpType" className="input">
               {FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}
-            </select>
+            </SearchSelect>
           </div>
         </div>
         <div>
@@ -169,10 +170,10 @@ export function VisitForm({ schools, stages, defaultProspectId }: { schools: Opt
         </label>
         {changeStage && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <select name="stageId" className="input" defaultValue="">
+            <SearchSelect name="stageId" className="input" defaultValue="">
               <option value="" disabled>New status…</option>
               {stages.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
+            </SearchSelect>
             <input name="stageRemarks" className="input" placeholder="Reason for the change" />
           </div>
         )}

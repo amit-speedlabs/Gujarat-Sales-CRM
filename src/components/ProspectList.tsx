@@ -8,6 +8,7 @@ import { STATES } from "@/lib/geo";
 import { NEP_STAGES, NEP_STAGE_KEYS, stageWhere } from "@/lib/nep-stages";
 import { formatDate, formatINR } from "@/lib/format";
 import { Empty, PriorityBadge, StageBadge } from "./ui";
+import { SearchSelect } from "@/components/SearchSelect";
 
 export type ListParams = Record<string, string | undefined>;
 
@@ -69,40 +70,40 @@ export async function ProspectList({
       <form className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-9" method="get">
         <input name="q" defaultValue={q} placeholder="Search school, CRM ID, city, phone…" className="input col-span-2 sm:col-span-3 lg:col-span-2" />
         <FilterToggle active={["stage", "priority", "programme", "state", "board", "size", "owner", "city", "district"].filter((k) => (params as Record<string, string | undefined>)[k]).length}>
-        <select name="stage" defaultValue={params.stage ?? ""} className="input">
+        <SearchSelect name="stage" defaultValue={params.stage ?? ""} className="input">
           <option value="">All stages</option>
           {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select name="priority" defaultValue={params.priority ?? ""} className="input">
+        </SearchSelect>
+        <SearchSelect name="priority" defaultValue={params.priority ?? ""} className="input">
           <option value="">All priorities</option>
           {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
-        </select>
-        <select name="programme" defaultValue={params.programme ?? ""} className="input">
+        </SearchSelect>
+        <SearchSelect name="programme" defaultValue={params.programme ?? ""} className="input">
           <option value="">All programmes</option>
           {programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <select name="state" defaultValue={params.state ?? ""} className="input">
+        </SearchSelect>
+        <SearchSelect name="state" defaultValue={params.state ?? ""} className="input">
           <option value="">All states</option>
           {STATES.map((s) => <option key={s}>{s}</option>)}
-        </select>
-        <select name="board" defaultValue={params.board ?? ""} className="input">
+        </SearchSelect>
+        <SearchSelect name="board" defaultValue={params.board ?? ""} className="input">
           <option value="">All boards</option>
           {BOARDS.map((b) => <option key={b}>{b}</option>)}
-        </select>
-        <select name="size" defaultValue={params.size ?? ""} className="input">
+        </SearchSelect>
+        <SearchSelect name="size" defaultValue={params.size ?? ""} className="input">
           <option value="">Any size</option>
           {SIZE_BANDS.map((b) => <option key={b.label} value={b.label}>{b.label} students</option>)}
-        </select>
-        <select name="level" defaultValue={params.level ?? ""} className="input">
+        </SearchSelect>
+        <SearchSelect name="level" defaultValue={params.level ?? ""} className="input">
           <option value="">Any grades (NEP stage)</option>
           {NEP_STAGES.map((st) => <option key={st.key} value={st.key}>{st.name} ({st.range})</option>)}
-        </select>
+        </SearchSelect>
         {params.district && <input type="hidden" name="district" value={params.district} />}
         {showOwnerFilter && owners ? (
-          <select name="owner" defaultValue={params.owner ?? ""} className="input">
+          <SearchSelect name="owner" defaultValue={params.owner ?? ""} className="input">
             <option value="">All salespeople</option>
             {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          </SearchSelect>
         ) : (
           <input name="city" defaultValue={params.city} placeholder="City" className="input" />
         )}

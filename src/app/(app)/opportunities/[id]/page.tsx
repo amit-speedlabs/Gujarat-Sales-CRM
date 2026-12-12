@@ -10,6 +10,7 @@ import { APPROVAL_STYLE, LOST_REASONS, OPP_STAGES, approvalNeeded, stageNeedsApp
 import { formatDate, formatDateTime, formatINR } from "@/lib/format";
 import { decideApproval, updateOppStage } from "@/server/opportunity-actions";
 import { getApprovalThreshold } from "@/server/settings";
+import { SearchSelect } from "@/components/SearchSelect";
 
 
 export default async function OpportunityPage({ params }: { params: Promise<{ id: string }> }) {
@@ -111,18 +112,18 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
             <Section title="Move stage">
               <ActionForm action={updateOppStage} submitLabel="Update stage" resetOnSuccess>
                 <input type="hidden" name="id" value={o.id} />
-                <select name="stage" className="input" defaultValue="" required>
+                <SearchSelect name="stage" className="input" defaultValue="" required>
                   <option value="" disabled>New stage…</option>
                   {OPP_STAGES.filter((s) => s.name !== o.stage).map((s) => (
                     <option key={s.name} value={s.name} disabled={blocked && stageNeedsApproval(s.name)}>
                       {s.name}{blocked && stageNeedsApproval(s.name) ? " (needs approval)" : ""}
                     </option>
                   ))}
-                </select>
-                <select name="lostReason" className="input" defaultValue="">
+                </SearchSelect>
+                <SearchSelect name="lostReason" className="input" defaultValue="">
                   <option value="">Lost reason (if lost)…</option>
                   {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
-                </select>
+                </SearchSelect>
                 <textarea name="remarks" rows={2} className="input" placeholder="Remarks" required />
               </ActionForm>
             </Section>

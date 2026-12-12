@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { addFollowUp, changeStatus, reassignProspect, type SimpleState } from "@/server/prospect-actions";
 import { FOLLOWUP_TYPES, TASK_PRIORITIES } from "@/lib/constants";
+import { SearchSelect } from "@/components/SearchSelect";
 
 type Action = (prev: SimpleState | undefined, fd: FormData) => Promise<SimpleState>;
 
@@ -28,10 +29,10 @@ export function StatusChangeForm({ prospectId, currentStageId, stages }: {
       <input type="hidden" name="prospectId" value={prospectId} />
       <div>
         <label className="label" htmlFor="stageId">New status</label>
-        <select id="stageId" name="stageId" className="input" defaultValue="" required>
+        <SearchSelect id="stageId" name="stageId" className="input" defaultValue="" required>
           <option value="" disabled>Select status…</option>
           {stages.filter((s) => s.id !== currentStageId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        </SearchSelect>
       </div>
       <div>
         <label className="label" htmlFor="status-remarks">Reason / remarks <span className="text-rose-500">*</span></label>
@@ -50,9 +51,9 @@ export function ReassignForm({ prospectId, currentId, users }: {
   return (
     <form ref={ref} action={formAction} className="space-y-3">
       <input type="hidden" name="prospectId" value={prospectId} />
-      <select name="assignedToId" defaultValue={currentId ?? ""} className="input">
+      <SearchSelect name="assignedToId" defaultValue={currentId ?? ""} className="input">
         {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-      </select>
+      </SearchSelect>
       <input name="remarks" placeholder="Reason (optional)" className="input" />
       <Msg state={state} ok="Prospect reassigned." />
       <button className="btn-secondary w-full" disabled={pending}>Reassign</button>
@@ -66,8 +67,8 @@ export function FollowUpForm({ prospectId }: { prospectId: string }) {
     <form ref={ref} action={formAction} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       <input type="hidden" name="prospectId" value={prospectId} />
       <input name="title" placeholder="What needs to happen?" className="input sm:col-span-2" required />
-      <select name="type" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-      <select name="priority" className="input" defaultValue="Normal">{TASK_PRIORITIES.map((t) => <option key={t}>{t}</option>)}</select>
+      <SearchSelect name="type" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</SearchSelect>
+      <SearchSelect name="priority" className="input" defaultValue="Normal">{TASK_PRIORITIES.map((t) => <option key={t}>{t}</option>)}</SearchSelect>
       <input name="dueAt" type="datetime-local" className="input sm:col-span-2" required />
       <textarea name="notes" rows={2} placeholder="Notes" className="input sm:col-span-2" />
       <div className="flex items-center justify-between gap-2 sm:col-span-2">

@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/format";
 import { checkEmail, checkPhone, checkProspectContacts } from "@/lib/contact-validation";
 import { checkDuplicates, saveProspect, type DuplicateView } from "@/server/prospect-actions";
 import { Icon } from "./Icon";
+import { SearchSelect } from "@/components/SearchSelect";
 
 type Option = { id: string; name: string };
 type UserOption = { id: string; name: string; managerId: string | null };
@@ -211,16 +212,16 @@ export function ProspectForm({
           <input id="crmId" className="input bg-slate-50" value={initial?.crmId ?? "Auto-generated on save"} readOnly />
         </F>
         <F label="Board" name="category">
-          <select id="category" name="category" defaultValue={v(initial?.category)} className="input">
+          <SearchSelect id="category" name="category" defaultValue={v(initial?.category)} className="input">
             <option value="">Select…</option>
             {BOARDS.map((c) => <option key={c} value={c}>{BOARD_LABELS[c] ?? c}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="School type" name="schoolType">
-          <select id="schoolType" name="schoolType" defaultValue={v(initial?.schoolType)} className="input">
+          <SearchSelect id="schoolType" name="schoolType" defaultValue={v(initial?.schoolType)} className="input">
             <option value="">Select…</option>
             {SCHOOL_TYPES.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="Website" name="website">
           <input id="website" name="website" type="url" defaultValue={v(initial?.website)} className="input" placeholder="https://" />
@@ -241,23 +242,23 @@ export function ProspectForm({
 
       <Fieldset title="Geography">
         <F label="Country" name="country">
-          <select id="country" name="country" defaultValue={v(initial?.country) || "India"} className="input">
+          <SearchSelect id="country" name="country" defaultValue={v(initial?.country) || "India"} className="input">
             {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="State" name="state">
-          <select id="state" name="state" value={stateName} className="input"
+          <SearchSelect id="state" name="state" value={stateName} className="input"
             onChange={(e) => { setStateName(e.target.value); setDistrict(""); setCity(""); }}>
             <option value="">Select…</option>
             {STATES.map((s) => <option key={s}>{s}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="District" name="district">
-          <select id="district" name="district" value={district} className="input" disabled={!districts.length}
+          <SearchSelect id="district" name="district" value={district} className="input" disabled={!districts.length}
             onChange={(e) => { setDistrict(e.target.value); setCity(""); }}>
             <option value="">{districts.length ? "Select…" : "Select a state first"}</option>
             {districts.map((d) => <option key={d}>{d}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="City" name="city">
           <input id="city" name="city" list="city-options" value={city} onChange={(e) => setCity(e.target.value)} className="input"
@@ -304,10 +305,10 @@ export function ProspectForm({
           <input id="teacherCount" name="teacherCount" type="number" min={0} defaultValue={v(initial?.teacherCount)} className="input" />
         </F>
         <F label="Medium of instruction" name="mediumOfInstruction">
-          <select id="mediumOfInstruction" name="mediumOfInstruction" defaultValue={v(initial?.mediumOfInstruction)} className="input">
+          <SearchSelect id="mediumOfInstruction" name="mediumOfInstruction" defaultValue={v(initial?.mediumOfInstruction)} className="input">
             <option value="">Select…</option>
             {MEDIUMS.map((m) => <option key={m}>{m}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="Year established" name="establishedYear" error={errors.establishedYear}>
           <input id="establishedYear" name="establishedYear" type="number" min={1800} max={new Date().getFullYear()} defaultValue={v(initial?.establishedYear)} className="input" placeholder="e.g. 2004" />
@@ -423,16 +424,16 @@ export function ProspectForm({
 
       <Fieldset title="Lead information">
         <F label="Lead source" name="leadSourceId">
-          <select id="leadSourceId" name="leadSourceId" defaultValue={v(initial?.leadSourceId)} className="input">
+          <SearchSelect id="leadSourceId" name="leadSourceId" defaultValue={v(initial?.leadSourceId)} className="input">
             <option value="">Select…</option>
             {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="Prospect channel" name="channelId">
-          <select id="channelId" name="channelId" defaultValue={v(initial?.channelId)} className="input">
+          <SearchSelect id="channelId" name="channelId" defaultValue={v(initial?.channelId)} className="input">
             <option value="">Select…</option>
             {channels.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          </SearchSelect>
         </F>
         <F label="Lead priority" name="priority" error={errors.priority}>
           <div className="flex gap-2">
@@ -445,21 +446,21 @@ export function ProspectForm({
           </div>
         </F>
         <F label="Assigned salesperson" name="assignedToId">
-          <select id="assignedToId" name="assignedToId" value={assignedTo} disabled={!canAssign} className="input"
+          <SearchSelect id="assignedToId" name="assignedToId" value={assignedTo} disabled={!canAssign} className="input"
             onChange={(e) => {
               setAssignedTo(e.target.value);
               setManager(managers.find((u) => u.id === e.target.value)?.managerId ?? "");
             }}>
             {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
+          </SearchSelect>
           {!canAssign && <input type="hidden" name="assignedToId" value={assignedTo} />}
         </F>
         <F label="Reporting manager" name="reportingManagerId">
-          <select id="reportingManagerId" name="reportingManagerId" value={manager} disabled={!canAssign} className="input"
+          <SearchSelect id="reportingManagerId" name="reportingManagerId" value={manager} disabled={!canAssign} className="input"
             onChange={(e) => setManager(e.target.value)}>
             <option value="">—</option>
             {managers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
+          </SearchSelect>
           {!canAssign && <input type="hidden" name="reportingManagerId" value={manager} />}
         </F>
         <F label="Date of prospect creation" name="createdAt">

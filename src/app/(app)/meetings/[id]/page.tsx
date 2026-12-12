@@ -10,6 +10,7 @@ import { canEditProspect, canViewProspect } from "@/lib/scope";
 import { FOLLOWUP_TYPES, MEETING_OUTCOMES } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { cancelMeeting, completeMeeting, rescheduleMeeting, reviewMeeting } from "@/server/meeting-actions";
+import { SearchSelect } from "@/components/SearchSelect";
 
 export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -65,16 +66,16 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
                 <input type="hidden" name="id" value={m.id} />
                 <div className="sm:col-span-2">
                   <label className="label">Outcome *</label>
-                  <select name="outcome" className="input" defaultValue="" required>
+                  <SearchSelect name="outcome" className="input" defaultValue="" required>
                     <option value="" disabled>Select…</option>
                     {MEETING_OUTCOMES.map((o) => <option key={o}>{o}</option>)}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div className="sm:col-span-2"><label className="label">Attendees</label><input name="attendees" defaultValue={m.attendees ?? ""} className="input" /></div>
                 <div className="sm:col-span-2"><label className="label">Minutes / discussion notes *</label><textarea name="minutes" rows={4} className="input" required /></div>
                 <div className="sm:col-span-2"><label className="label">Next steps</label><textarea name="nextSteps" rows={2} className="input" /></div>
                 <div><label className="label">Next follow-up</label><input name="nextFollowUpAt" type="datetime-local" className="input" /></div>
-                <div><label className="label">Follow-up type</label><select name="nextFollowUpType" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</select></div>
+                <div><label className="label">Follow-up type</label><SearchSelect name="nextFollowUpType" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</SearchSelect></div>
                 <div className="sm:col-span-2"><label className="label">Attach photos or documents</label><input type="file" name="files" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" className="text-sm" /></div>
               </ActionForm>
             </Section>
