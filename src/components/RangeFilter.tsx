@@ -4,12 +4,14 @@ import { SearchSelect } from "@/components/SearchSelect";
 
 /** GET form with an optional text search, from/to dates, an optional salesperson picker and quick presets. */
 export function RangeFilter({
-  from, to, owner, owners, extra, basePath, q, searchPlaceholder,
+  from, to, owner, owners, extra, basePath, q, searchPlaceholder, plain,
 }: {
   from: string; to: string; owner?: string; owners?: { id: string; name: string }[];
   extra?: Record<string, string | undefined>; basePath: string;
   /** Pass a placeholder to show a search box (submitted as `q`). */
   q?: string; searchPlaceholder?: string;
+  /** Drop the card frame, for use inside another card. */
+  plain?: boolean;
 }) {
   const today = istDateString();
   const weekAgo = istDateString(new Date(Date.now() - 6 * 864e5));
@@ -21,7 +23,9 @@ export function RangeFilter({
     return `${basePath}?${sp}`;
   };
   return (
-    <form method="get" className="card mb-4 flex flex-wrap items-end gap-2 p-3">
+    // Keyed on the applied values: the inputs are uncontrolled, so without a new key React keeps the
+    // old dates on screen when a quick pick (client-side navigation) changes the URL.
+    <form key={[from, to, owner ?? "", q ?? ""].join("|")} method="get" className={`${plain ? "" : "card p-3 "}mb-4 flex flex-wrap items-end gap-2`}>
       {Object.entries(extra ?? {}).map(([k, v]) => v && <input key={k} type="hidden" name={k} value={v} />)}
       {searchPlaceholder && (
         <div className="w-full sm:w-auto sm:min-w-[16rem] sm:flex-1">

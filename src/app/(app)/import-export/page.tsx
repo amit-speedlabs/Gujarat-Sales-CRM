@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { PageHeader, Section } from "@/components/ui";
 import { ImportForm } from "@/components/ImportForm";
+import { RangeFilter } from "@/components/RangeFilter";
 import { Icon } from "@/components/Icon";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/roles";
@@ -24,11 +25,7 @@ export default async function ImportExportPage({ searchParams }: { searchParams:
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {can(user.role, "data.export") && (
           <Section title="Export to CSV">
-            <form className="mb-4 flex flex-wrap items-end gap-2">
-              <div><label className="label">From</label><input type="date" name="from" defaultValue={range.from} className="input" /></div>
-              <div><label className="label">To</label><input type="date" name="to" defaultValue={range.to} className="input" /></div>
-              <button className="btn-secondary">Set period</button>
-            </form>
+            <RangeFilter plain basePath="/import-export" from={range.from} to={range.to} />
             <p className="mb-3 text-xs text-slate-500">Exports only include records you can see and are recorded in the audit log. CSV files open in Excel and Google Sheets.</p>
             <ul className="divide-y divide-slate-100">
               {EXPORTS.map(([key, title, desc, ranged]) => (
