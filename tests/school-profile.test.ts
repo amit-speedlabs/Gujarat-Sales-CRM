@@ -47,9 +47,10 @@ describe("bands", () => {
   });
   it("groups grade coverage", () => {
     expect(gradeCoverage("")).toBe("Not set");
-    expect(gradeCoverage("Pre-Primary,Grade 1,Grade 5")).toBe("Primary only");
-    expect(gradeCoverage("Grade 1,Grade 10")).toBe("Up to Grade 10");
-    expect(gradeCoverage("Grade 12")).toBe("Up to Grade 12");
+    expect(gradeCoverage("Pre-Primary,Foundation,Preparatory")).toBe("Up to Preparatory");
+    expect(gradeCoverage("Foundation,Secondary")).toBe("Up to Secondary");
+    expect(gradeCoverage("Senior Secondary")).toBe("Up to Senior Secondary");
+    expect(gradeCoverage("Pre-Primary")).toBe("Pre-Primary only");
   });
 });
 
@@ -63,7 +64,7 @@ describe("profileCompleteness", () => {
   it("reaches 100 when everything is filled", () => {
     const r = profileCompleteness({
       category: "CBSE", schoolType: "Private", phone: "1", address: "a", pinCode: "380015", latitude: 23, longitude: 72,
-      studentCount: 900, grades: "Grade 1", feeMin: 40000, mediumOfInstruction: "English", affiliationNo: "1",
+      studentCount: 900, grades: "Foundation", feeMin: 40000, mediumOfInstruction: "English", affiliationNo: "1",
       managementName: "Trust", principalName: "P", principalPhone: "9", contactsCount: 1,
     });
     expect(r.score).toBe(100);

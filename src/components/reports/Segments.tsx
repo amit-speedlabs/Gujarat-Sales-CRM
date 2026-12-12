@@ -3,6 +3,7 @@ import { Section } from "@/components/ui";
 import { BarList } from "@/components/Charts";
 import { segment, pct, type SegmentRow } from "@/lib/analytics";
 import { BOARDS, FACILITIES, FEE_BANDS, MEDIUMS, SIZE_BANDS, feeBand, gradeCoverage, sizeBand } from "@/lib/school-profile";
+import { COVERAGE_ORDER, NEP_STAGES, parseStages } from "@/lib/nep-stages";
 import { SCHOOL_TYPES } from "@/lib/constants";
 import { compactINR, scopes, type ReportContext } from "./context";
 
@@ -51,7 +52,11 @@ export async function SegmentsTab({ ctx }: { ctx: ReportContext }) {
   const fees = seg((p) => feeBand(p.feeMin, p.feeMax), FEE_BANDS.map((b) => b.label));
   const types = seg((p) => p.schoolType ?? "Not set", SCHOOL_TYPES);
   const mediums = seg((p) => p.mediumOfInstruction ?? "Not set", MEDIUMS);
-  const coverage = seg((p) => gradeCoverage(p.grades), ["Up to Grade 12", "Up to Grade 10", "Up to Grade 8", "Primary only"]);
+  const coverage = seg((p) => gradeCoverage(p.grades), COVERAGE_ORDER);
+  const stageRows = NEP_STAGES.map((st) => {
+    const offering = schools.filter((p) => parseStages(p.grades).includes(st.key));
+    return { key: st.key, label: `${st.key} (${st.range.replace("Grades ", "")})`, value: offering.length, won: offering.filter((p) => p.stage.isWon).length };
+  });
   const districts = seg((p) => p.district ?? "Not set");
   const totalStudents = schools.reduce((a, p) => a + (p.studentCount ?? 0), 0);
   const wonStudents = schools.filter((p) => p.stage.isWon).reduce((a, p) => a + (p.studentCount ?? 0), 0);
@@ -80,7 +85,10 @@ export async function SegmentsTab({ ctx }: { ctx: ReportContext }) {
         <Section title="Annual fee band"><SegmentTable first="Fee per student" rows={fees} /></Section>
         <Section title="School type"><SegmentTable first="Type" rows={types} /></Section>
         <Section title="Medium of instruction"><SegmentTable first="Medium" rows={mediums} /></Section>
-        <Section title="Grade coverage"><SegmentTable first="Grades" rows={coverage} /></Section>
+        <Section title="Highest NEP stage offered"><SegmentTable first="Grades" rows={coverage} /></Section>
+        <Section title="Schools offering each NEP stage">
+          <BarList rows={stageRows.map((r) => ({ label: r.label, value: r.value, hint: `${r.won} won`, href: `/schools?${new URLSearchParams({ level: r.key })}` }))} />
+        </Section>
         <Section title="District"><SegmentTable first="District" rows={districts.slice(0, 20)} link={link("district")} /></Section>
         <Section title="Facilities recorded">
           <BarList empty="No facilities recorded yet" rows={facilityRows.map((r) => ({ ...r, hint: `${pct(r.value, schools.length)}%` }))} />

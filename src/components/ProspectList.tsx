@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { PRIORITIES } from "@/lib/constants";
 import { BOARDS, SIZE_BANDS, sizeBandRange } from "@/lib/school-profile";
 import { STATES } from "@/lib/geo";
+import { NEP_STAGES, NEP_STAGE_KEYS, stageWhere } from "@/lib/nep-stages";
 import { formatDate, formatINR } from "@/lib/format";
 import { Empty, PriorityBadge, StageBadge } from "./ui";
 
@@ -35,6 +36,7 @@ export async function ProspectList({
       params.board ? { category: params.board === "Not set" ? null : params.board } : {},
       params.size && sizeBandRange(params.size) ? { studentCount: sizeBandRange(params.size)! } : {},
       params.district ? { district: params.district } : {},
+      params.level && NEP_STAGE_KEYS.includes(params.level) ? stageWhere(params.level) : {},
     ],
   };
   const page = Math.max(1, Number(params.page) || 1);
@@ -88,6 +90,10 @@ export async function ProspectList({
         <select name="size" defaultValue={params.size ?? ""} className="input">
           <option value="">Any size</option>
           {SIZE_BANDS.map((b) => <option key={b.label} value={b.label}>{b.label} students</option>)}
+        </select>
+        <select name="level" defaultValue={params.level ?? ""} className="input">
+          <option value="">Any grades (NEP stage)</option>
+          {NEP_STAGES.map((st) => <option key={st.key} value={st.key}>{st.name} ({st.range})</option>)}
         </select>
         {params.district && <input type="hidden" name="district" value={params.district} />}
         {showOwnerFilter && owners ? (

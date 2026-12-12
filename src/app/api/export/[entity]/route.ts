@@ -5,6 +5,7 @@ import { can } from "@/lib/roles";
 import { activityScopeWhere, prospectScopeWhere, type ScopeUser } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
+import { formatStages } from "@/lib/nep-stages";
 import { resolveRange } from "@/lib/format";
 import { teamActivity } from "@/server/metrics";
 
@@ -23,7 +24,7 @@ const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
       ["Phone", (p) => p.phone], ["Email", (p) => p.email], ["Website", (p) => p.website], ["Address", (p) => p.address],
       ["PIN", (p) => p.pinCode], ["Country", (p) => p.country], ["State", (p) => p.state], ["District", (p) => p.district],
       ["City", (p) => p.city], ["Area", (p) => p.area], ["Latitude", (p) => p.latitude], ["Longitude", (p) => p.longitude],
-      ["Students", (p) => p.studentCount], ["Branches", (p) => p.branchCount], ["Grades", (p) => p.grades],
+      ["Students", (p) => p.studentCount], ["Branches", (p) => p.branchCount], ["NEP Stages", (p) => formatStages(p.grades, "; ")],
       ["Affiliation No", (p) => p.affiliationNo], ["Management", (p) => p.managementName],
       ["Principal", (p) => p.principalName], ["Principal Phone", (p) => p.principalPhone], ["Principal Email", (p) => p.principalEmail],
       ["Coordinator", (p) => p.coordinatorName], ["Coordinator Phone", (p) => p.coordinatorPhone], ["Coordinator Email", (p) => p.coordinatorEmail],

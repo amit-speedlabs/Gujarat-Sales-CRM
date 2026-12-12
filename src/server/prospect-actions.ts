@@ -10,7 +10,8 @@ import { audit } from "@/lib/audit";
 import { can } from "@/lib/roles";
 import { assignableUserIds, canEditProspect, canViewProspect } from "@/lib/scope";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateInput } from "@/lib/duplicates";
-import { GRADES, PRIORITIES, TASK_PRIORITIES } from "@/lib/constants";
+import { PRIORITIES, TASK_PRIORITIES } from "@/lib/constants";
+import { toStages } from "@/lib/nep-stages";
 import { FACILITIES, parseMapsCoordinates } from "@/lib/school-profile";
 import { num, str } from "@/lib/format";
 import { nextCrmId } from "./crm-id";
@@ -103,7 +104,7 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
   }
 
   const programmeIds = formData.getAll("programmes").map(String);
-  const grades = formData.getAll("grades").map(String).filter((g) => GRADES.includes(g));
+  const grades = toStages(formData.getAll("grades").map(String)).stages;
 
   // Assignment rules: users without assign rights always own what they create.
   const allUsers = await prisma.user.findMany({ select: { id: true, managerId: true } });

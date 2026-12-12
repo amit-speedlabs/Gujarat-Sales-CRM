@@ -8,7 +8,8 @@ import { audit } from "@/lib/audit";
 import { parseCsv } from "@/lib/csv";
 import { mapHeaders, type ImportField } from "@/lib/import-map";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateCandidate } from "@/lib/duplicates";
-import { GRADES, PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { toStages } from "@/lib/nep-stages";
 import { nextCrmId } from "./crm-id";
 
 export type ImportRow = { row: number; school: string; status: "create" | "duplicate" | "error" | "created" | "skipped"; detail: string };
@@ -86,6 +87,8 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
       const p = programmes.find((x) => x.name.toLowerCase() === n.toLowerCase() || x.code?.toLowerCase() === n.toLowerCase());
       if (p) programmeIds.push(p.id); else problems.push(`unknown programme “${n}”`);
     }
+    const levels = toStages(get("grades"));
+    if (levels.unknown.length) problems.push(`unknown grade or NEP stage “${levels.unknown.join(", ")}” (use Pre-Primary, Foundation, Preparatory, Middle, Secondary, Senior Secondary, or grade numbers like 1-12)`);
     if (problems.length) return report.push({ row: rowNo, school: schoolName, status: "error", detail: problems.join("; ") });
 
     const record = {
@@ -101,7 +104,6 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
     }
     candidates.push({ id: `row:${rowNo}`, ...record });
 
-    const grades = (get("grades") ?? "").split(/[;,]/).map((g) => g.trim()).filter((g) => GRADES.includes(g));
     const assignedToId = owner?.id ?? user.id;
     toCreate.push({
       row: rowNo, school: schoolName, programmeIds,
@@ -111,7 +113,7 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
         website: get("website"), address: get("address"), state: get("state"), district: get("district"), area: get("area"),
         latitude: toNum(get("latitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lat ?? null,
         longitude: toNum(get("longitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lng ?? null,
-        studentCount: intOrNull(get("studentCount")), branchCount: toNum(get("branchCount")), grades: grades.join(","),
+        studentCount: intOrNull(get("studentCount")), branchCount: toNum(get("branchCount")), grades: levels.stages.join(","),
         managementName: get("managementName"), principalName: get("principalName"), principalPhone: get("principalPhone"),
         principalEmail: get("principalEmail"), coordinatorName: get("coordinatorName"), coordinatorPhone: get("coordinatorPhone"),
         coordinatorEmail: get("coordinatorEmail"), mediumOfInstruction: get("mediumOfInstruction"),

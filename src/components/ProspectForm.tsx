@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { COUNTRIES, GEO, STATES } from "@/lib/geo";
-import { GRADES, PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { NEP_STAGES, parseStages } from "@/lib/nep-stages";
 import { BOARDS, BOARD_LABELS, CONTACT_ROLES, FACILITIES, MEDIUMS, mapsSearchLink, parseMapsCoordinates } from "@/lib/school-profile";
 import { formatDate } from "@/lib/format";
 import { checkDuplicates, saveProspect, type DuplicateView } from "@/server/prospect-actions";
@@ -300,12 +301,12 @@ export function ProspectForm({
           </div>
         </div>
         <div className="sm:col-span-2 lg:col-span-3">
-          <span className="label">Grades available</span>
-          <div className="flex flex-wrap gap-2">
-            {GRADES.map((g) => (
-              <label key={g} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
-                <input type="checkbox" name="grades" value={g} defaultChecked={initial?.grades?.split(",").includes(g)} className="accent-brand-600" />
-                {g.replace("Grade ", "")}
+          <span className="label">Grades available (NEP 2020 stages)</span>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {NEP_STAGES.map((s) => (
+              <label key={s.key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                <input type="checkbox" name="grades" value={s.key} defaultChecked={parseStages(initial?.grades).includes(s.key)} className="accent-brand-600" />
+                <span>{s.name} <span className="text-xs text-slate-500">({s.range})</span></span>
               </label>
             ))}
           </div>
