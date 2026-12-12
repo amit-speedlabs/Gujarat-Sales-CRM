@@ -88,10 +88,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <PageHeader
         title={`Hello, ${user.name.split(" ")[0]}`}
         subtitle={`${isRole(user.role) ? ROLES[user.role] : user.role} dashboard · ${scopeLabel}`}
-        actions={can(user.role, "prospects.edit") && <>
+        actions={<>
+          <Link href="/daily-report" className="btn-secondary"><Icon name="chat" /> {tier === "field" ? "Share daily report" : "Daily reports"}</Link>
+          {can(user.role, "prospects.edit") && <>
           <Link href="/visits/new" className="btn-secondary"><Icon name="map" /> Log visit</Link>
           <Link href="/visits/new?kind=meeting" className="btn-secondary"><Icon name="users" /> Meeting</Link>
           <Link href="/prospects/new" className="btn-primary"><Icon name="plus" /> Add New Prospect</Link>
+          </>}
         </>}
       />
 
