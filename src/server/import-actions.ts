@@ -104,6 +104,7 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
     }
     candidates.push({ id: `row:${rowNo}`, ...record });
 
+    const grades = levels.stages;
     const assignedToId = owner?.id ?? user.id;
     toCreate.push({
       row: rowNo, school: schoolName, programmeIds,
@@ -113,7 +114,7 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
         website: get("website"), address: get("address"), state: get("state"), district: get("district"), area: get("area"),
         latitude: toNum(get("latitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lat ?? null,
         longitude: toNum(get("longitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lng ?? null,
-        studentCount: intOrNull(get("studentCount")), branchCount: toNum(get("branchCount")), grades: levels.stages.join(","),
+        studentCount: intOrNull(get("studentCount")), branchCount: toNum(get("branchCount")), grades: grades.join(","),
         managementName: get("managementName"), principalName: get("principalName"), principalPhone: get("principalPhone"),
         principalEmail: get("principalEmail"), coordinatorName: get("coordinatorName"), coordinatorPhone: get("coordinatorPhone"),
         coordinatorEmail: get("coordinatorEmail"), mediumOfInstruction: get("mediumOfInstruction"),
