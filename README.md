@@ -47,7 +47,7 @@ Roles and permissions live in `src/lib/roles.ts`; data scope lives in `src/lib/s
 |---|---|
 | Dashboard | Three views by role. **Field** (executives, BDMs): today's visits, tasks, meetings this week, own pipeline. **Team** (ASM, RSM, State Head): team activity table, approvals and meetings awaiting review, 14-day visit trend. **Organisation** (Management, Sales Ops, Admin): all of that plus state-wise and channel-wise conversion. Date range filter. |
 | My Prospects / All Schools | Search and filter by stage, priority, programme, state, salesperson |
-| Add / edit prospect | Full PRD form, auto CRM ID, cascading State → District → City, multi-select programmes and grades, extra contacts, documents and photos |
+| Add / edit prospect | Full PRD form, auto CRM ID, cascading State → District → City, multi-select programmes and grades as NEP 2020 stages (Pre-Primary, Foundation, Preparatory, Middle, Secondary, Senior Secondary), extra contacts, documents and photos |
 | Duplicate detection & merge | Live warning while typing; audited merge that keeps history |
 | Sales stages | 13 configurable stages with full status history. Visits, meetings and opportunities move a school **forward** automatically (never backwards, never out of Lost / On Hold / Not Interested) |
 | Daily Visits | GPS check-in and check-out from the phone, visit type, person met, outcome, notes, next steps, photos (camera on mobile), automatic follow-up. Managers see per-person coverage and GPS-verified share for any date range |
@@ -57,7 +57,7 @@ Roles and permissions live in `src/lib/roles.ts`; data scope lives in `src/lib/s
 | Sales Pipeline | Board view of schools by stage |
 | Team Management | Users, roles, reporting managers, covered states, activation, 30-day visit counts |
 | School profile | Board (CBSE, GSEB, ICSE, IB, Cambridge…), students, teachers, fee range, medium, year established, facilities, current partners; Google Maps link (coordinates read from the link), embedded map and directions; principal, coordinator and any number of faculty contacts with call / WhatsApp / email buttons and a decision-maker flag; profile completeness score |
-| Reports & Analytics | Overview (KPIs vs previous period, 6-month trends, weighted forecast by close month), team activity, funnel with step conversion and days in stage, school segments (board, size, fee band, type, medium, grades, district, facilities), opportunities & revenue, visits & follow-up discipline, data quality (completeness, stale schools). All scoped by role |
+| Reports & Analytics | Overview (KPIs vs previous period, 6-month trends, weighted forecast by close month), team activity, funnel with step conversion and days in stage, school segments (board, size, fee band, type, medium, NEP stages, district, facilities), opportunities & revenue, visits & follow-up discipline, data quality (completeness, stale schools). All scoped by role |
 | Import / Export | CSV exports for schools, opportunities, visits, meetings, follow-ups and team activity (scoped and audited). CSV import of schools with a template, header auto-mapping, preview, duplicate skipping and per-row errors |
 | Settings | Stages, lead sources, channels, programmes, approval threshold, audit log |
 

@@ -114,7 +114,7 @@ model Prospect {
   // Profile
   studentCount   Int?
   branchCount    Int?
-  grades         String  @default("") // comma-separated, see src/lib/constants.ts
+  grades         String  @default("") // comma-separated NEP stage keys, see src/lib/nep-stages.ts
   affiliationNo  String?
   managementName String?
   principalName  String?

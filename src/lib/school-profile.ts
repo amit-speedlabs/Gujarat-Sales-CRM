@@ -70,17 +70,7 @@ export function formatFeeRange(min: number | null | undefined, max: number | nul
   return "";
 }
 
-/** Highest grade offered, used to group schools into primary / secondary / senior secondary. */
-export function gradeCoverage(grades: string): string {
-  const list = grades.split(",").filter(Boolean);
-  if (!list.length) return "Not set";
-  const nums = list.map((g) => (g === "Pre-Primary" ? 0 : Number(g.replace("Grade ", "")))).filter(Number.isFinite);
-  const top = Math.max(...nums);
-  if (top >= 11) return "Up to Grade 12";
-  if (top >= 9) return "Up to Grade 10";
-  if (top >= 6) return "Up to Grade 8";
-  return "Primary only";
-}
+export { gradeCoverage } from "./nep-stages";
 
 // ---- Profile completeness ----
 export type ProfileFields = {
@@ -102,7 +92,7 @@ export const PROFILE_CHECKS: { key: string; label: string; weight: number; ok: (
   { key: "address", label: "Address and PIN", weight: 6, ok: (p) => !!(p.address && p.pinCode) },
   { key: "location", label: "Google location", weight: 10, ok: (p) => (p.latitude != null && p.longitude != null) || !!p.mapsUrl },
   { key: "students", label: "Number of students", weight: 12, ok: (p) => !!p.studentCount },
-  { key: "grades", label: "Grades", weight: 4, ok: (p) => !!p.grades },
+  { key: "grades", label: "School levels (NEP stages)", weight: 4, ok: (p) => !!p.grades },
   { key: "fee", label: "Fee range", weight: 10, ok: (p) => !!(p.feeMin || p.feeMax) },
   { key: "medium", label: "Medium of instruction", weight: 4, ok: (p) => !!p.mediumOfInstruction },
   { key: "affiliation", label: "Affiliation number", weight: 4, ok: (p) => !!p.affiliationNo },

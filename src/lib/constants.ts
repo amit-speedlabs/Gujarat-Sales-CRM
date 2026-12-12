@@ -4,11 +4,8 @@ import { BOARDS } from "./school-profile";
 export const SCHOOL_CATEGORIES = BOARDS;
 export const SCHOOL_TYPES = ["Private", "Government", "Semi-Government", "Trust-managed", "Chain School"];
 export const PRIORITIES = ["Hot", "Warm", "Cold"] as const;
-export const GRADES = [
-  "Pre-Primary",
-  "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6",
-  "Grade 7", "Grade 8", "Grade 9", "Grade 10", "Grade 11", "Grade 12",
-];
+/** School levels offered (NEP 2020 stages). See src/lib/nep-stages.ts. */
+export { NEP_STAGE_KEYS as GRADES } from "./nep-stages";
 
 export const DEFAULT_STAGES: { name: string; color: string; isWon?: boolean; isClosed?: boolean }[] = [
   { name: "New Prospect", color: "slate" },
