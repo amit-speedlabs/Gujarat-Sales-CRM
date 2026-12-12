@@ -9,18 +9,28 @@ import { activityScopeWhere } from "@/lib/scope";
 import { formatDate, formatTime, mapsLink, resolveRange } from "@/lib/format";
 import { getVisibleOwners } from "@/server/queries";
 
-type P = { from?: string; to?: string; owner?: string };
+type P = { from?: string; to?: string; owner?: string; q?: string };
 
 export default async function VisitsPage({ searchParams }: { searchParams: Promise<P> }) {
   const params = await searchParams;
   const { user, scopeUser, teamIds } = await getScope();
   const isManager = can(user.role, "team.view") || can(user.role, "prospects.viewAll");
   const range = resolveRange(params, isManager ? "today" : "week");
+  const q = params.q?.trim();
   const where = {
     AND: [
       activityScopeWhere(scopeUser, teamIds, "userId"),
       { visitDate: { gte: range.start, lte: range.end } },
       params.owner ? { userId: params.owner } : {},
+      q ? { OR: [
+        { prospect: { schoolName: { contains: q, mode: "insensitive" as const } } },
+        { prospect: { crmId: { contains: q, mode: "insensitive" as const } } },
+        { prospect: { city: { contains: q, mode: "insensitive" as const } } },
+        { user: { name: { contains: q, mode: "insensitive" as const } } },
+        { visitType: { contains: q, mode: "insensitive" as const } },
+        { outcome: { contains: q, mode: "insensitive" as const } },
+        { personMet: { contains: q, mode: "insensitive" as const } },
+      ] } : {},
     ],
   };
   const [visits, owners] = await Promise.all([
@@ -48,7 +58,8 @@ export default async function VisitsPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title="Daily Visits" subtitle={isManager ? "School visits by your team" : "Your school visits"}
         actions={can(user.role, "prospects.edit") && <Link href="/visits/new" className="btn-primary"><Icon name="plus" /> Log visit</Link>} />
-      <RangeFilter basePath="/visits" from={range.from} to={range.to} owner={params.owner} owners={isManager ? owners : undefined} />
+      <RangeFilter basePath="/visits" from={range.from} to={range.to} owner={params.owner} owners={isManager ? owners : undefined}
+        q={q} searchPlaceholder={isManager ? "School, CRM ID, city, salesperson, outcome…" : "School, CRM ID, city, outcome…"} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Visits" value={visits.length} />
         <StatCard label="Schools covered" value={schools} />
@@ -80,7 +91,7 @@ export default async function VisitsPage({ searchParams }: { searchParams: Promi
       )}
 
       <Section title="Visits">
-        {visits.length === 0 ? <Empty>No visits in this period.</Empty> : (
+        {visits.length === 0 ? <Empty>{q ? `No visits match “${q}” between these dates. Try widening the From date.` : "No visits in this period."}</Empty> : (
           <ul className="divide-y divide-slate-100">
             {visits.map((v) => {
               const map = mapsLink(v.checkInLat, v.checkInLng);
