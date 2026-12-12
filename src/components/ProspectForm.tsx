@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { COUNTRIES, GEO, STATES } from "@/lib/geo";
-import { GRADES, PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { NEP_STAGES, parseStages } from "@/lib/nep-stages";
 import { BOARDS, BOARD_LABELS, CONTACT_ROLES, FACILITIES, MEDIUMS, mapsSearchLink, parseMapsCoordinates } from "@/lib/school-profile";
 import { formatDate } from "@/lib/format";
+import { checkEmail, checkPhone, checkProspectContacts } from "@/lib/contact-validation";
 import { checkDuplicates, saveProspect, type DuplicateView } from "@/server/prospect-actions";
 import { Icon } from "./Icon";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -29,6 +31,8 @@ export type ProspectFormValues = Partial<{
   createdAt: Date;
   programmeIds: string[]; contacts: Contact[];
 }>;
+
+const PHONE_HINT = "Mobile or 0STD-number";
 
 const v = (x: unknown) => (x === null || x === undefined ? "" : String(x));
 
@@ -98,7 +102,21 @@ export function ProspectForm({
 
   const [liveDuplicates, setLiveDuplicates] = useState<DuplicateView[]>([]);
   const duplicates = state?.duplicates ?? liveDuplicates;
-  const errors = state?.fieldErrors ?? {};
+  // Errors found in the browser override the server's for the same field ("" = fixed since).
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  const [clientMessage, setClientMessage] = useState<string | null>(null);
+  useEffect(() => { setClientErrors({}); setClientMessage(null); }, [state]);
+  const errors: Record<string, string> = Object.fromEntries(
+    Object.entries({ ...(state?.fieldErrors ?? {}), ...clientErrors }).filter(([, msg]) => msg),
+  );
+  const setFieldError = (key: string, msg: string) => setClientErrors((e) => ({ ...e, [key]: msg }));
+
+  /** On leaving a phone/email box: show the problem, or tidy the number into the standard format. */
+  const checkField = (kind: "phone" | "email") => (e: React.FocusEvent<HTMLInputElement>) => {
+    const r = kind === "phone" ? checkPhone(e.target.value) : checkEmail(e.target.value);
+    if (r.ok) { e.target.value = r.value ?? ""; setFieldError(e.target.name, ""); }
+    else setFieldError(e.target.name, r.error);
+  };
 
   // Live duplicate check (new prospects only) once the key identifiers are filled.
   const runCheck = () => {
@@ -122,6 +140,22 @@ export function ProspectForm({
     e.preventDefault();
     if (confirmRef.current) confirmRef.current.value = confirm ? "yes" : "";
     const fd = new FormData(formRef.current!);
+    const named = contacts.filter((c) => c.name?.trim());
+    const check = checkProspectContacts((k) => String(fd.get(k) ?? ""), contacts);
+    const blocking = Object.entries(check.errors).filter(([k]) => {
+      const m = k.match(/^contacts\.(\d+)\./);
+      return !m || named.includes(contacts[Number(m[1])]);
+    });
+    if (blocking.length) {
+      setClientErrors(Object.fromEntries(blocking));
+      setClientMessage("Please fix the highlighted phone numbers and emails.");
+      const first = blocking[0][0];
+      const el = first.startsWith("contacts.") ? formRef.current!.querySelector<HTMLElement>(`[data-err="${first}"]`) : (formRef.current!.elements.namedItem(first) as HTMLElement | null);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus();
+      return;
+    }
+    setClientMessage(null);
     startTransition(() => formAction(fd));
   };
 
@@ -131,8 +165,8 @@ export function ProspectForm({
       <input type="hidden" name="confirmDuplicate" ref={confirmRef} />
       <input type="hidden" name="contacts" value={JSON.stringify(contacts)} />
 
-      {state?.error && !duplicates.length && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{state.error}</div>
+      {(clientMessage ?? state?.error) && !(duplicates.length && !clientMessage) && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{clientMessage ?? state?.error}</div>
       )}
 
       {duplicates.length > 0 && (
@@ -193,10 +227,10 @@ export function ProspectForm({
           <input id="website" name="website" type="url" defaultValue={v(initial?.website)} className="input" placeholder="https://" />
         </F>
         <F label="School email" name="email" error={errors.email}>
-          <input id="email" name="email" type="email" defaultValue={v(initial?.email)} className="input" />
+          <input id="email" name="email" type="email" defaultValue={v(initial?.email)} className="input" placeholder="name@school.in" onBlur={checkField("email")} />
         </F>
-        <F label="School phone" name="phone">
-          <input id="phone" name="phone" type="tel" defaultValue={v(initial?.phone)} className="input" />
+        <F label="School phone" name="phone" error={errors.phone}>
+          <input id="phone" name="phone" type="tel" defaultValue={v(initial?.phone)} className="input" placeholder={PHONE_HINT} onBlur={checkField("phone")} />
         </F>
         <F label="PIN code" name="pinCode">
           <input id="pinCode" name="pinCode" inputMode="numeric" maxLength={6} defaultValue={v(initial?.pinCode)} className="input" />
@@ -301,12 +335,12 @@ export function ProspectForm({
           </div>
         </div>
         <div className="sm:col-span-2 lg:col-span-3">
-          <span className="label">Grades available</span>
-          <div className="flex flex-wrap gap-2">
-            {GRADES.map((g) => (
-              <label key={g} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
-                <input type="checkbox" name="grades" value={g} defaultChecked={initial?.grades?.split(",").includes(g)} className="accent-brand-600" />
-                {g.replace("Grade ", "")}
+          <span className="label">Grades available (NEP 2020 stages)</span>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {NEP_STAGES.map((s) => (
+              <label key={s.key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                <input type="checkbox" name="grades" value={s.key} defaultChecked={parseStages(initial?.grades).includes(s.key)} className="accent-brand-600" />
+                <span>{s.name} <span className="text-xs text-slate-500">({s.range})</span></span>
               </label>
             ))}
           </div>
@@ -317,20 +351,20 @@ export function ProspectForm({
         <F label="Principal name" name="principalName">
           <input id="principalName" name="principalName" defaultValue={v(initial?.principalName)} className="input" />
         </F>
-        <F label="Principal contact number" name="principalPhone">
-          <input id="principalPhone" name="principalPhone" type="tel" defaultValue={v(initial?.principalPhone)} className="input" />
+        <F label="Principal contact number" name="principalPhone" error={errors.principalPhone}>
+          <input id="principalPhone" name="principalPhone" type="tel" defaultValue={v(initial?.principalPhone)} className="input" placeholder={PHONE_HINT} onBlur={checkField("phone")} />
         </F>
         <F label="Principal email" name="principalEmail" error={errors.principalEmail}>
-          <input id="principalEmail" name="principalEmail" type="email" defaultValue={v(initial?.principalEmail)} className="input" />
+          <input id="principalEmail" name="principalEmail" type="email" defaultValue={v(initial?.principalEmail)} className="input" placeholder="name@school.in" onBlur={checkField("email")} />
         </F>
         <F label="School coordinator name" name="coordinatorName">
           <input id="coordinatorName" name="coordinatorName" defaultValue={v(initial?.coordinatorName)} className="input" />
         </F>
-        <F label="Coordinator contact number" name="coordinatorPhone">
-          <input id="coordinatorPhone" name="coordinatorPhone" type="tel" defaultValue={v(initial?.coordinatorPhone)} className="input" />
+        <F label="Coordinator contact number" name="coordinatorPhone" error={errors.coordinatorPhone}>
+          <input id="coordinatorPhone" name="coordinatorPhone" type="tel" defaultValue={v(initial?.coordinatorPhone)} className="input" placeholder={PHONE_HINT} onBlur={checkField("phone")} />
         </F>
         <F label="Coordinator email" name="coordinatorEmail" error={errors.coordinatorEmail}>
-          <input id="coordinatorEmail" name="coordinatorEmail" type="email" defaultValue={v(initial?.coordinatorEmail)} className="input" />
+          <input id="coordinatorEmail" name="coordinatorEmail" type="email" defaultValue={v(initial?.coordinatorEmail)} className="input" placeholder="name@school.in" onBlur={checkField("email")} />
         </F>
         <div className="sm:col-span-2 lg:col-span-3">
           <div className="mb-2 flex items-center justify-between">
@@ -348,13 +382,36 @@ export function ProspectForm({
                   <input placeholder="Name" value={c.name ?? ""} className="input" onChange={(e) => set({ name: e.target.value })} />
                   <input placeholder="Designation" list="contact-roles" value={c.designation ?? ""} className="input" onChange={(e) => set({ designation: e.target.value })} />
                   <input placeholder="Subject / section" value={c.department ?? ""} className="input" onChange={(e) => set({ department: e.target.value })} />
-                  <input placeholder="Phone" type="tel" value={c.phone ?? ""} className="input" onChange={(e) => set({ phone: e.target.value })} />
-                  <input placeholder="Email" type="email" value={c.email ?? ""} className="input" onChange={(e) => set({ email: e.target.value })} />
+                  <div data-err={`contacts.${i}.phone`} tabIndex={-1}>
+                    <input placeholder="Phone" type="tel" value={c.phone ?? ""} aria-label="Contact phone"
+                      className={`input ${errors[`contacts.${i}.phone`] ? "border-rose-400" : ""}`}
+                      onChange={(e) => set({ phone: e.target.value })}
+                      onBlur={(e) => {
+                        const r = checkPhone(e.target.value);
+                        if (r.ok) set({ phone: r.value ?? "" });
+                        setFieldError(`contacts.${i}.phone`, r.ok ? "" : r.error);
+                      }} />
+                    {errors[`contacts.${i}.phone`] && <p className="mt-1 text-xs text-rose-600">{errors[`contacts.${i}.phone`]}</p>}
+                  </div>
+                  <div data-err={`contacts.${i}.email`} tabIndex={-1}>
+                    <input placeholder="Email" type="email" value={c.email ?? ""} aria-label="Contact email"
+                      className={`input ${errors[`contacts.${i}.email`] ? "border-rose-400" : ""}`}
+                      onChange={(e) => set({ email: e.target.value })}
+                      onBlur={(e) => {
+                        const r = checkEmail(e.target.value);
+                        if (r.ok) set({ email: r.value ?? "" });
+                        setFieldError(`contacts.${i}.email`, r.ok ? "" : r.error);
+                      }} />
+                    {errors[`contacts.${i}.email`] && <p className="mt-1 text-xs text-rose-600">{errors[`contacts.${i}.email`]}</p>}
+                  </div>
                   <label className="flex items-center gap-1.5 whitespace-nowrap px-1 text-xs text-slate-600">
                     <input type="checkbox" checked={!!c.isDecisionMaker} className="accent-brand-600" onChange={(e) => set({ isDecisionMaker: e.target.checked })} />
                     Decision maker
                   </label>
-                  <button type="button" className="btn-ghost" aria-label="Remove contact" onClick={() => setContacts(contacts.filter((_, j) => j !== i))}>
+                  <button type="button" className="btn-ghost" aria-label="Remove contact" onClick={() => {
+                    setContacts(contacts.filter((_, j) => j !== i));
+                    setClientErrors((e) => ({ ...e, ...Object.fromEntries(Object.keys(errors).filter((k) => k.startsWith("contacts.")).map((k) => [k, ""])) }));
+                  }}>
                     <Icon name="x" />
                   </button>
                 </div>

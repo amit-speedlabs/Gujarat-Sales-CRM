@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "./Icon";
-import { BOARD_LABELS, formatFeeRange, gradeCoverage, mapsEmbedSrc, mapsSearchLink, profileCompleteness, whatsappLink, type ProfileFields } from "@/lib/school-profile";
+import { BOARD_LABELS, formatFeeRange, mapsEmbedSrc, mapsSearchLink, profileCompleteness, whatsappLink, type ProfileFields } from "@/lib/school-profile";
+import { formatStages } from "@/lib/nep-stages";
 import { mapsLink } from "@/lib/format";
 
 type Person = { name: string; role: string; department?: string | null; phone?: string | null; email?: string | null; decisionMaker?: boolean };
@@ -45,7 +46,7 @@ export function KeyFacts({ p }: {
       <Fact label="Teachers" value={p.teacherCount != null && <>{p.teacherCount.toLocaleString("en-IN")}{ratio && <span className="font-normal text-slate-500"> · 1:{ratio}</span>}</>} />
       <Fact label="Annual fee" value={formatFeeRange(p.feeMin, p.feeMax)} />
       <Fact label="Medium" value={p.mediumOfInstruction} />
-      <Fact label="Grades" value={gradeCoverage(p.grades) === "Not set" ? null : gradeCoverage(p.grades)} />
+      <Fact label="Grades (NEP stages)" value={formatStages(p.grades) || null} />
       <Fact label="Established" value={p.establishedYear && <>{p.establishedYear}<span className="font-normal text-slate-500"> · {new Date().getFullYear() - p.establishedYear} yrs</span></>} />
       <Fact label="Type / branches" value={[p.schoolType, p.branchCount ? `${p.branchCount} branch${p.branchCount > 1 ? "es" : ""}` : null].filter(Boolean).join(" · ")} />
     </div>

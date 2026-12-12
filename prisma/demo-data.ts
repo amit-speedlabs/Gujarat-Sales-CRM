@@ -6,6 +6,7 @@ import { nextCrmId, nextOppId } from "../src/server/crm-id";
 import { OPP_STAGES, stageProbability, LOST_REASONS } from "../src/lib/opportunity";
 import { FACILITIES } from "../src/lib/school-profile";
 import { VISIT_OUTCOMES, VISIT_TYPES } from "../src/lib/constants";
+import { NEP_STAGE_KEYS } from "../src/lib/nep-stages";
 
 // Small deterministic RNG so every seed produces the same demo.
 let seed = 42;
@@ -75,7 +76,7 @@ export async function seedDemoData(prisma: PrismaClient, users: { asmA: User; as
           feeMin: rnd() < 0.75 ? feeBase * 1000 : null, feeMax: rnd() < 0.75 ? Math.round(feeBase * 1.35) * 1000 : null,
           mediumOfInstruction: rnd() < 0.85 ? (board === "GSEB" ? pick(["Gujarati", "English", "Bilingual (English + Gujarati)"]) : "English") : null,
           establishedYear: rnd() < 0.6 ? int(1965, 2018) : null,
-          grades: rnd() < 0.85 ? ["Pre-Primary", ...Array.from({ length: pick([8, 10, 12, 12]) }, (_, g) => `Grade ${g + 1}`)].join(",") : "",
+          grades: rnd() < 0.85 ? NEP_STAGE_KEYS.slice(0, pick([4, 5, 6, 6])).join(",") : "",
           facilities: FACILITIES.filter(() => rnd() < 0.45).join(","),
           affiliationNo: rich ? String(int(430000, 439999)) : null, managementName: rich ? `${pick(PREFIX)} Education Trust` : null,
           principalName: rnd() < 0.85 ? `Dr. ${person()}` : null, principalPhone: rnd() < 0.7 ? phone() : null,

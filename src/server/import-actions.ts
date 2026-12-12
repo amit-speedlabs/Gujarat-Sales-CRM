@@ -8,8 +8,10 @@ import { audit } from "@/lib/audit";
 import { parseCsv } from "@/lib/csv";
 import { mapHeaders, type ImportField } from "@/lib/import-map";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateCandidate } from "@/lib/duplicates";
-import { GRADES, PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { toStages } from "@/lib/nep-stages";
 import { nextCrmId } from "./crm-id";
+import { EMAIL_FIELDS, PHONE_FIELDS, checkEmail, checkPhone } from "@/lib/contact-validation";
 
 export type ImportRow = { row: number; school: string; status: "create" | "duplicate" | "error" | "created" | "skipped"; detail: string };
 export type ImportResult = { error?: string; rows?: ImportRow[]; summary?: string; committed?: boolean; unknownColumns?: string[] };
@@ -69,8 +71,15 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
     if (!schoolName) return report.push({ row: rowNo, school: "", status: "error", detail: "School name is missing" });
 
     const problems: string[] = [];
-    const email = get("email");
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) problems.push("invalid email");
+    // Same rules as the school form: Indian mobile or landline with STD code, well-formed email; saved in standard format.
+    const clean: Record<string, string | null> = {};
+    for (const [f, label] of Object.entries({ ...PHONE_FIELDS, ...EMAIL_FIELDS })) {
+      const raw = get(f as ImportField);
+      const r = f in PHONE_FIELDS ? checkPhone(raw) : checkEmail(raw);
+      if (r.ok) clean[f] = r.value;
+      else problems.push(`${label} “${raw}”: ${r.error.charAt(0).toLowerCase()}${r.error.slice(1)}`);
+    }
+    const email = clean.email;
     const sourceName = get("leadSource");
     const source = sourceName ? sources.find((s) => s.name.toLowerCase() === sourceName.toLowerCase()) : null;
     if (sourceName && !source) problems.push(`unknown lead source “${sourceName}”`);
@@ -86,10 +95,12 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
       const p = programmes.find((x) => x.name.toLowerCase() === n.toLowerCase() || x.code?.toLowerCase() === n.toLowerCase());
       if (p) programmeIds.push(p.id); else problems.push(`unknown programme “${n}”`);
     }
+    const levels = toStages(get("grades"));
+    if (levels.unknown.length) problems.push(`unknown grade or NEP stage “${levels.unknown.join(", ")}” (use Pre-Primary, Foundation, Preparatory, Middle, Secondary, Senior Secondary, or grade numbers like 1-12)`);
     if (problems.length) return report.push({ row: rowNo, school: schoolName, status: "error", detail: problems.join("; ") });
 
     const record = {
-      schoolName, city: get("city"), pinCode: get("pinCode"), phone: get("phone"), email, affiliationNo: get("affiliationNo"),
+      schoolName, city: get("city"), pinCode: get("pinCode"), phone: clean.phone, email, affiliationNo: get("affiliationNo"),
     };
     const dup = findDuplicates(record, candidates).find((m) => m.level === "strong");
     if (dup) {
@@ -101,7 +112,7 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
     }
     candidates.push({ id: `row:${rowNo}`, ...record });
 
-    const grades = (get("grades") ?? "").split(/[;,]/).map((g) => g.trim()).filter((g) => GRADES.includes(g));
+    const grades = levels.stages;
     const assignedToId = owner?.id ?? user.id;
     toCreate.push({
       row: rowNo, school: schoolName, programmeIds,
@@ -112,9 +123,9 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
         latitude: toNum(get("latitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lat ?? null,
         longitude: toNum(get("longitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lng ?? null,
         studentCount: intOrNull(get("studentCount")), branchCount: toNum(get("branchCount")), grades: grades.join(","),
-        managementName: get("managementName"), principalName: get("principalName"), principalPhone: get("principalPhone"),
-        principalEmail: get("principalEmail"), coordinatorName: get("coordinatorName"), coordinatorPhone: get("coordinatorPhone"),
-        coordinatorEmail: get("coordinatorEmail"), mediumOfInstruction: get("mediumOfInstruction"),
+        managementName: get("managementName"), principalName: get("principalName"), principalPhone: clean.principalPhone,
+        principalEmail: clean.principalEmail, coordinatorName: get("coordinatorName"), coordinatorPhone: clean.coordinatorPhone,
+        coordinatorEmail: clean.coordinatorEmail, mediumOfInstruction: get("mediumOfInstruction"),
         establishedYear: intOrNull(get("establishedYear")), teacherCount: intOrNull(get("teacherCount")),
         feeMin: intOrNull(get("feeMin")), feeMax: intOrNull(get("feeMax")), mapsUrl: get("mapsUrl"),
         leadSourceId: source?.id ?? null, channelId: channel?.id ?? null,

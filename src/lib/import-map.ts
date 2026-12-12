@@ -18,7 +18,7 @@ export const IMPORT_FIELDS = {
   longitude: ["longitude", "lng", "long"],
   studentCount: ["students", "studentcount", "noofstudents", "approxstudents", "strength"],
   branchCount: ["branches", "branchcount", "noofbranches"],
-  grades: ["grades", "gradesavailable"],
+  grades: ["grades", "gradesavailable", "nepstages", "stages", "levels", "schoollevels", "gradesnepstages"],
   affiliationNo: ["affiliationno", "affiliationnumber", "boardaffiliationnumber", "affiliation"],
   managementName: ["management", "trust", "managementname", "trustname"],
   principalName: ["principal", "principalname"],
@@ -61,7 +61,7 @@ export function mapHeaders(headers: string[]): { map: Partial<Record<ImportField
 
 export const TEMPLATE_HEADERS = [
   "School Name", "Category", "Type", "Phone", "Email", "Website", "Address", "PIN", "State", "District", "City", "Area",
-  "Students", "Branches", "Affiliation No", "Management", "Principal", "Principal Phone", "Principal Email",
+  "Students", "Branches", "NEP Stages", "Affiliation No", "Management", "Principal", "Principal Phone", "Principal Email",
   "Coordinator", "Coordinator Phone", "Coordinator Email", "Medium", "Established", "Teachers", "Fee Min", "Fee Max",
   "Google Maps Link", "Lead Source", "Channel", "Assigned To Email", "Priority",
   "Programmes", "Estimated Potential", "Remarks",

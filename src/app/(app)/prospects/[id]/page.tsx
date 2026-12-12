@@ -7,6 +7,7 @@ import { CompletenessMeter, KeyFacts, LocationCard, PeopleList } from "@/compone
 import { whatsappLink } from "@/lib/school-profile";
 import { can } from "@/lib/roles";
 import { formatDate, formatDateTime, formatINR, formatTime } from "@/lib/format";
+import { formatStages } from "@/lib/nep-stages";
 import { setFollowUpStatus } from "@/server/prospect-actions";
 import { getAssignableUsers, getMasterData, getProspectForView } from "@/server/queries";
 
@@ -79,7 +80,7 @@ export default async function ProspectDetailPage({
               <Field label="Website" value={p.website && <a className="text-brand-600 hover:underline" href={p.website} target="_blank" rel="noreferrer">{p.website}</a>} />
               <Field label="Affiliation no." value={p.affiliationNo} />
               <Field label="Management / trust" value={p.managementName} />
-              <Field label="Grades" value={p.grades.split(",").filter(Boolean).map((g) => g.replace("Grade ", "")).join(", ")} />
+              <Field label="Grades (NEP stages)" value={formatStages(p.grades)} />
               <Field label="Current partners" value={p.currentPartners} />
               <div className="sm:col-span-2">
                 <dt className="text-xs text-slate-500">Facilities</dt>
