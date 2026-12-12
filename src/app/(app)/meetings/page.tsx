@@ -16,8 +16,9 @@ const STATUS_STYLE: Record<string, string> = {
   Cancelled: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
-export default async function MeetingsPage({ searchParams }: { searchParams: Promise<{ view?: string; owner?: string }> }) {
-  const { view = "upcoming", owner } = await searchParams;
+export default async function MeetingsPage({ searchParams }: { searchParams: Promise<{ view?: string; owner?: string; q?: string }> }) {
+  const { view = "upcoming", owner, q: rawQ } = await searchParams;
+  const q = rawQ?.trim();
   const { user, scopeUser, teamIds } = await getScope();
   const reviewer = can(user.role, "meetings.review");
   const isManager = can(user.role, "team.view") || can(user.role, "prospects.viewAll");
@@ -29,7 +30,15 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
     review: { status: "Completed", reviewedById: null, NOT: { ownerId: user.id } },
     cancelled: { status: "Cancelled" },
   };
-  const base: Prisma.MeetingWhereInput = { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), owner ? { ownerId: owner } : {}] };
+  const base: Prisma.MeetingWhereInput = { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), owner ? { ownerId: owner } : {},
+    q ? { OR: [
+      { title: { contains: q, mode: "insensitive" } },
+      { prospect: { schoolName: { contains: q, mode: "insensitive" } } },
+      { prospect: { crmId: { contains: q, mode: "insensitive" } } },
+      { prospect: { city: { contains: q, mode: "insensitive" } } },
+      { owner: { name: { contains: q, mode: "insensitive" } } },
+      { meetingType: { contains: q, mode: "insensitive" } },
+    ] } : {}] };
   const [meetings, counts, owners] = await Promise.all([
     prisma.meeting.findMany({
       where: { AND: [base, filters[view] ?? filters.upcoming] },
@@ -48,24 +57,27 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm">
           {tabs.map(([k, label]) => (
-            <Link key={k} href={`?view=${k}${owner ? `&owner=${owner}` : ""}`} className={`tap whitespace-nowrap rounded-md px-3 py-1.5 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>
+            <Link key={k} href={`?${new URLSearchParams({ view: k, ...(owner ? { owner } : {}), ...(q ? { q } : {}) })}`} className={`tap whitespace-nowrap rounded-md px-3 py-1.5 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>
               {label} <span className="text-xs text-slate-400">{countOf[k]}</span>
             </Link>
           ))}
         </div>
-        {isManager && (
-          <form className="flex gap-2">
-            <input type="hidden" name="view" value={view} />
-            <SearchSelect name="owner" defaultValue={owner ?? ""} className="input">
+        <form className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <input type="hidden" name="view" value={view} />
+          <input name="q" type="search" defaultValue={q} aria-label="Search meetings"
+            placeholder={isManager ? "Search school, title, salesperson…" : "Search school, title, city…"} className="input w-full sm:w-64" />
+          {isManager && (
+            <SearchSelect name="owner" defaultValue={owner ?? ""} className="input min-w-[10rem] flex-1 sm:flex-none">
               <option value="">Everyone</option>
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </SearchSelect>
-            <button className="btn-secondary">Filter</button>
-          </form>
-        )}
+          )}
+          <button className="btn-secondary">Search</button>
+          {(q || owner) && <Link href={`?view=${view}`} className="btn-ghost">Clear</Link>}
+        </form>
       </div>
       <Section title={`${meetings.length} meeting${meetings.length === 1 ? "" : "s"}`}>
-        {meetings.length === 0 ? <Empty>No meetings here.</Empty> : (
+        {meetings.length === 0 ? <Empty>{q ? `No meetings match “${q}”.` : "No meetings here."}</Empty> : (
           <ul className="divide-y divide-slate-100">
             {meetings.map((m) => (
               <li key={m.id} className="flex flex-wrap items-start justify-between gap-2 py-3">

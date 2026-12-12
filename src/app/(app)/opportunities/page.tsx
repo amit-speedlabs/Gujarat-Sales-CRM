@@ -17,6 +17,7 @@ type P = { stage?: string; owner?: string; programme?: string; approval?: string
 export default async function OpportunitiesPage({ searchParams }: { searchParams: Promise<P> }) {
   const params = await searchParams;
   const view = params.view ?? "open";
+  const q = params.q?.trim();
   const { user, scopeUser, teamIds } = await getScope();
   const isManager = can(user.role, "team.view") || can(user.role, "prospects.viewAll");
   const base: Prisma.OpportunityWhereInput = activityScopeWhere(scopeUser, teamIds, "ownerId");
@@ -28,7 +29,14 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       params.owner ? { ownerId: params.owner } : {},
       params.approval ? { approvalStatus: params.approval } : {},
       params.programme ? { lines: { some: { programmeId: params.programme } } } : {},
-      params.q ? { OR: [{ name: { contains: params.q, mode: "insensitive" } }, { oppId: { contains: params.q, mode: "insensitive" } }, { prospect: { schoolName: { contains: params.q, mode: "insensitive" } } }] } : {},
+      q ? { OR: [
+        { name: { contains: q, mode: "insensitive" } },
+        { oppId: { contains: q, mode: "insensitive" } },
+        { prospect: { schoolName: { contains: q, mode: "insensitive" } } },
+        { prospect: { crmId: { contains: q, mode: "insensitive" } } },
+        { prospect: { city: { contains: q, mode: "insensitive" } } },
+        { owner: { name: { contains: q, mode: "insensitive" } } },
+      ] } : {},
     ],
   };
   const fyStart = new Date(new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1, 3, 1);
@@ -79,7 +87,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
 
       <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-6">
         <input type="hidden" name="view" value={view} />
-        <input name="q" defaultValue={params.q} placeholder="Search school, name, OPP ID" className="input col-span-2" />
+        <input name="q" defaultValue={params.q} placeholder={isManager ? "Search school, city, OPP ID, salesperson…" : "Search school, city, OPP ID…"} type="search" className="input col-span-2" />
         <FilterToggle active={[params.stage, params.programme, params.approval, params.owner].filter(Boolean).length}>
         <SearchSelect name="stage" defaultValue={params.stage ?? ""} className="input"><option value="">All stages</option>{OPP_STAGES.map((s) => <option key={s.name}>{s.name}</option>)}</SearchSelect>
         <SearchSelect name="programme" defaultValue={params.programme ?? ""} className="input"><option value="">All programmes</option>{programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SearchSelect>
@@ -90,7 +98,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         </FilterToggle>
         <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 sm:col-span-3 lg:col-span-6">
           <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-            {tabs.map(([k, label]) => <Link key={k} href={`?view=${k}`} className={`tap rounded-md px-3 py-1 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
+            {tabs.map(([k, label]) => <Link key={k} href={`?${new URLSearchParams({ view: k, ...(q ? { q } : {}) })}`} className={`tap rounded-md px-3 py-1 ${view === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
           </div>
           <div className="flex gap-2"><Link href="/opportunities" className="btn-ghost">Clear</Link><button className="btn-secondary">Apply</button></div>
         </div>

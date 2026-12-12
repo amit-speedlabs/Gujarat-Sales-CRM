@@ -2,12 +2,14 @@ import Link from "next/link";
 import { istDateString } from "@/lib/format";
 import { SearchSelect } from "@/components/SearchSelect";
 
-/** GET form with from/to dates, an optional salesperson picker and quick presets. */
+/** GET form with an optional text search, from/to dates, an optional salesperson picker and quick presets. */
 export function RangeFilter({
-  from, to, owner, owners, extra, basePath,
+  from, to, owner, owners, extra, basePath, q, searchPlaceholder,
 }: {
   from: string; to: string; owner?: string; owners?: { id: string; name: string }[];
   extra?: Record<string, string | undefined>; basePath: string;
+  /** Pass a placeholder to show a search box (submitted as `q`). */
+  q?: string; searchPlaceholder?: string;
 }) {
   const today = istDateString();
   const weekAgo = istDateString(new Date(Date.now() - 6 * 864e5));
@@ -15,11 +17,18 @@ export function RangeFilter({
   const link = (f: string, t: string) => {
     const sp = new URLSearchParams({ ...(Object.fromEntries(Object.entries(extra ?? {}).filter(([, v]) => v)) as Record<string, string>), from: f, to: t });
     if (owner) sp.set("owner", owner);
+    if (q) sp.set("q", q);
     return `${basePath}?${sp}`;
   };
   return (
     <form method="get" className="card mb-4 flex flex-wrap items-end gap-2 p-3">
       {Object.entries(extra ?? {}).map(([k, v]) => v && <input key={k} type="hidden" name={k} value={v} />)}
+      {searchPlaceholder && (
+        <div className="w-full sm:w-auto sm:min-w-[16rem] sm:flex-1">
+          <label className="label" htmlFor="q">Search</label>
+          <input id="q" name="q" type="search" defaultValue={q} placeholder={searchPlaceholder} className="input" />
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="from">From</label>
         <input id="from" name="from" type="date" defaultValue={from} className="input" />
