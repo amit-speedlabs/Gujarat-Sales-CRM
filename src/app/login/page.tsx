@@ -1,8 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
+import { useSearchParams } from "next/navigation";
 import { login } from "@/server/auth-actions";
+
+function NextField() {
+  const next = useSearchParams().get("next");
+  return next ? <input type="hidden" name="next" value={next} /> : null;
+}
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState(login, undefined);
@@ -14,6 +20,7 @@ export default function LoginPage() {
           <h1 className="text-lg font-semibold">Sign in to Sales CRM</h1>
           <p className="mt-1 text-sm text-slate-500">Use your work email and password.</p>
         </div>
+        <Suspense fallback={null}><NextField /></Suspense>
         <label className="label" htmlFor="email">Email</label>
         <input id="email" name="email" type="email" required autoComplete="username" className="input mb-4" />
         <label className="label" htmlFor="password">Password</label>

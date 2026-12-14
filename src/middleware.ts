@@ -6,13 +6,13 @@ export async function middleware(req: NextRequest) {
   const isLogin = req.nextUrl.pathname === "/login";
   if (!userId && !isLogin) {
     const url = new URL("/login", req.url);
+    // Remember where the user was going so login can bring them back there.
+    const back = req.nextUrl.pathname + req.nextUrl.search;
+    if (back !== "/") url.searchParams.set("next", back);
     return NextResponse.redirect(url);
   }
   if (userId && isLogin) return NextResponse.redirect(new URL("/", req.url));
-  // Let server layouts know the current path (used for the forced password change).
-  const headers = new Headers(req.headers);
-  headers.set("x-pathname", req.nextUrl.pathname);
-  return NextResponse.next({ request: { headers } });
+  return NextResponse.next();
 }
 
 export const config = {

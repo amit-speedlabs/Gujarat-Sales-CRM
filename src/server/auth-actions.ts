@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, sessionCookieOptions, signSession } from "@/lib/session";
 import { audit } from "@/lib/audit";
+import { safeNext } from "@/lib/safe-next";
 
 export async function login(_prev: { error?: string } | undefined, formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -16,7 +17,7 @@ export async function login(_prev: { error?: string } | undefined, formData: For
   }
   (await cookies()).set(SESSION_COOKIE, await signSession(user.id), sessionCookieOptions);
   await audit(prisma, user.id, "login", "User", user.id);
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function logout() {
