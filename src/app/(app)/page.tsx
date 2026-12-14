@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { Empty, PageHeader, Section, StageBadge, StatCard } from "@/components/ui";
+import { Empty, PageHeader, Section, StageBadge, StatCard, TypeTabs } from "@/components/ui";
+import { ACCOUNT_TYPE_PLURALS, typeParam } from "@/lib/account-type";
 import { ActivityTable, TrendBars } from "@/components/ActivityTable";
 import { RangeFilter } from "@/components/RangeFilter";
 import { Icon } from "@/components/Icon";
@@ -13,7 +14,7 @@ import { endOfIstDay, formatDateTime, formatINR, formatTime, istDateString, reso
 import { teamActivity, visitTrend } from "@/server/metrics";
 import { activityLabel, FIELD_VISITS_DONE } from "@/lib/activity";
 
-type P = { denied?: string; from?: string; to?: string };
+type P = { denied?: string; from?: string; to?: string; type?: string };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<P> }) {
   const params = await searchParams;
@@ -25,13 +26,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const todayEnd = endOfIstDay(today);
   const weekEnd = new Date(todayEnd.getTime() + 6 * 864e5);
 
-  const pScope: Prisma.ProspectWhereInput = { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] };
+  // School / Coaching switch: narrows every figure that belongs to a school or institute.
+  const accountType = typeParam(params.type);
+  const byType = accountType ? { prospect: { accountType } } : {};
+  const pScope: Prisma.ProspectWhereInput = { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }, accountType ? { accountType } : {}] };
   const mine = tier === "field";
-  const meetingScope = mine ? { ownerId: user.id } : activityScopeWhere(scopeUser, teamIds, "ownerId");
-  const taskScope = mine ? { assignedToId: user.id } : activityScopeWhere(scopeUser, teamIds, "assignedToId");
-  const oppScope = mine ? { ownerId: user.id } : activityScopeWhere(scopeUser, teamIds, "ownerId");
+  const meetingScope = { AND: [mine ? { ownerId: user.id } : activityScopeWhere(scopeUser, teamIds, "ownerId"), byType] };
+  const taskScope = { AND: [mine ? { assignedToId: user.id } : activityScopeWhere(scopeUser, teamIds, "assignedToId"), byType] };
+  const oppScope = { AND: [mine ? { ownerId: user.id } : activityScopeWhere(scopeUser, teamIds, "ownerId"), byType] };
+  const noun = accountType ? ACCOUNT_TYPE_PLURALS[accountType] : "Schools & institutes";
 
-  const [stages, byStage, totalProspects, hot, newInRange, visitsToday, visitsRange, meetingsToday, tasksDue, overdueCount, openOpps, wonRange, recent] = await Promise.all([
+  const [byType2, stages, byStage, totalProspects, hot, newInRange, visitsToday, visitsRange, meetingsToday, tasksDue, overdueCount, openOpps, wonRange, recent] = await Promise.all([
+    prisma.prospect.groupBy({ by: ["accountType"], where: pScope, _count: true }),
     prisma.salesStage.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
     prisma.prospect.groupBy({ by: ["stageId"], where: pScope, _count: true }),
     prisma.prospect.count({ where: pScope }),
@@ -57,6 +63,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       include: { prospect: { select: { id: true, schoolName: true } }, toStage: true, changedBy: { select: { name: true } } },
     }),
   ]);
+  const typeCount = (t: string) => byType2.find((b) => b.accountType === t)?._count ?? 0;
+  const typeHint = accountType ? "" : `${typeCount("School")} schools · ${typeCount("Coaching")} coaching · `;
   const pipeline = openOpps.reduce((a, o) => a + o.amount, 0);
   const weighted = openOpps.reduce((a, o) => a + (o.amount * o.probability) / 100, 0);
   const wonStage = stages.find((s) => s.isWon);
@@ -70,9 +78,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       range.start, range.end,
     ),
     can(user.role, "opportunities.approve")
-      ? prisma.opportunity.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { approvalStatus: "Pending", NOT: { ownerId: user.id } }] }, include: { prospect: { select: { schoolName: true } }, owner: { select: { name: true } } }, orderBy: { amount: "desc" }, take: 100 })
+      ? prisma.opportunity.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), byType, { approvalStatus: "Pending", NOT: { ownerId: user.id } }] }, include: { prospect: { select: { schoolName: true } }, owner: { select: { name: true } } }, orderBy: { amount: "desc" }, take: 100 })
       : Promise.resolve([]),
-    can(user.role, "meetings.review") ? prisma.meeting.count({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { status: "Completed", reviewedById: null, NOT: { ownerId: user.id } }] } }) : Promise.resolve(0),
+    can(user.role, "meetings.review") ? prisma.meeting.count({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), byType, { status: "Completed", reviewedById: null, NOT: { ownerId: user.id } }] } }) : Promise.resolve(0),
     tier === "field" ? Promise.resolve([]) : visitTrend(tier === "org" ? null : teamIds, 14),
     tier === "org" ? prisma.prospect.groupBy({ by: ["state"], where: pScope, _count: true }) : Promise.resolve([]),
     tier === "org" ? prisma.prospect.groupBy({ by: ["channelId"], where: pScope, _count: true }) : Promise.resolve([]),
@@ -98,7 +106,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </>}
       />
 
-      {tier !== "field" && <RangeFilter basePath="/" from={range.from} to={range.to} />}
+      <TypeTabs className="mb-3" current={accountType} href={(t) => {
+        const sp = new URLSearchParams();
+        if (params.from) sp.set("from", range.from);
+        if (params.to) sp.set("to", range.to);
+        if (t) sp.set("type", t);
+        return `/?${sp}`;
+      }} />
+      {tier !== "field" && <RangeFilter basePath="/" from={range.from} to={range.to} extra={{ type: accountType }} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tier === "field" ? (
@@ -107,17 +122,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <StatCard label="Tasks due today" value={tasksDue.length} hint={overdueCount ? `${overdueCount} overdue` : "none overdue"} href="/followups" />
             <StatCard label="My pipeline" value={formatINR(pipeline)} hint={`weighted ${formatINR(weighted)}`} href="/opportunities" />
             <StatCard label="Won this month" value={formatINR(wonRange._sum.amount ?? 0)} hint={`${wonRange._count} deals`} />
-            <StatCard label="My prospects" value={totalProspects} hint={`${newInRange} new this month`} href="/prospects" />
+            <StatCard label="My prospects" value={totalProspects} hint={`${typeHint}${newInRange} new this month`} href={`/prospects${accountType ? `?type=${accountType}` : ""}`} />
             <StatCard label="Hot leads" value={hot} href="/prospects?priority=Hot" />
           </>
         ) : (
           <>
-            <StatCard label="Schools" value={totalProspects} hint={`${newInRange} new in period`} href="/schools" />
+            <StatCard label={noun} value={totalProspects} hint={`${typeHint}${newInRange} new in period`} href={`/schools${accountType ? `?type=${accountType}` : ""}`} />
             <StatCard label="Visits" value={visitsRange} hint={`${visitsToday} today`} href="/visits" />
             <StatCard label="Open pipeline" value={formatINR(pipeline)} hint={`weighted ${formatINR(weighted)}`} href="/opportunities" />
             <StatCard label="Won in period" value={formatINR(wonRange._sum.amount ?? 0)} hint={`${wonRange._count} deals`} href="/opportunities?view=won" />
             <StatCard label="Overdue follow-ups" value={overdueCount} href="/followups?view=overdue" />
-            <StatCard label="Converted schools" value={wonSchools} hint={totalProspects ? `${Math.round((wonSchools / totalProspects) * 100)}% conversion` : undefined} />
+            <StatCard label="Converted" value={wonSchools} hint={totalProspects ? `${Math.round((wonSchools / totalProspects) * 100)}% conversion` : undefined} />
             {can(user.role, "opportunities.approve") && <StatCard label="Approvals pending" value={approvals.length} href="/opportunities?view=all&approval=Pending" />}
             {can(user.role, "meetings.review") && <StatCard label="Visits & meetings to review" value={toReview} href="/visits?view=review" />}
           </>
@@ -127,7 +142,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {tier !== "field" && (
         <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="xl:col-span-2">
-            <Section title={tier === "org" ? "Field team activity" : "Team activity"} actions={<Link href={`/reports?from=${range.from}&to=${range.to}`} className="text-xs font-medium text-brand-600">Full report</Link>}>
+            <Section title={tier === "org" ? "Field team activity" : "Team activity"} actions={<Link href={`/reports?from=${range.from}&to=${range.to}${accountType ? `&type=${accountType}` : ""}`} className="text-xs font-medium text-brand-600">Full report</Link>}>
               {activity.length ? <ActivityTable rows={activity} from={range.from} to={range.to} /> : <Empty>No team members yet.</Empty>}
             </Section>
           </div>
@@ -138,14 +153,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {tier === "org" && (
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Section title="State-wise">
-            <div className="scroll-x overflow-x-auto"><table className="min-w-full text-sm"><thead><tr><th className="th">State</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
+            <div className="scroll-x overflow-x-auto"><table className="min-w-full text-sm"><thead><tr><th className="th">State</th><th className="th text-right">Count</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{byState.sort((a, b) => b._count - a._count).map((s) => {
                 const w = wonByState.find((x) => x.state === s.state)?._count ?? 0;
                 return <tr key={s.state ?? "-"}><td className="td">{s.state ?? "Not set"}</td><td className="td text-right">{s._count}</td><td className="td text-right">{w}</td><td className="td text-right">{Math.round((w / s._count) * 100)}%</td></tr>;
               })}</tbody></table></div>
           </Section>
           <Section title="Channel-wise">
-            <div className="scroll-x overflow-x-auto"><table className="min-w-full text-sm"><thead><tr><th className="th">Channel</th><th className="th text-right">Schools</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
+            <div className="scroll-x overflow-x-auto"><table className="min-w-full text-sm"><thead><tr><th className="th">Channel</th><th className="th text-right">Count</th><th className="th text-right">Won</th><th className="th text-right">Conversion</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{byChannel.sort((a, b) => b._count - a._count).map((s) => {
                 const w = wonByChannel.find((x) => x.channelId === s.channelId)?._count ?? 0;
                 return <tr key={s.channelId ?? "-"}><td className="td">{channels.find((c) => c.id === s.channelId)?.name ?? "Not set"}</td><td className="td text-right">{s._count}</td><td className="td text-right">{w}</td><td className="td text-right">{Math.round((w / s._count) * 100)}%</td></tr>;

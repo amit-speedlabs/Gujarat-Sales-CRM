@@ -10,7 +10,7 @@ export default async function MyProspectsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader
         title="My Prospects"
-        subtitle="Schools assigned to you"
+        subtitle="Schools and coaching institutes assigned to you"
         actions={<Link href="/prospects/new" className="btn-primary"><Icon name="plus" /> Add New Prospect</Link>}
       />
       <ProspectList baseWhere={{ assignedToId: user.id }} params={await searchParams} basePath="/prospects" />

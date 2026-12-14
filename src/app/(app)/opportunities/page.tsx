@@ -87,7 +87,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
 
       <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-6">
         <input type="hidden" name="view" value={view} />
-        <input name="q" defaultValue={params.q} placeholder={isManager ? "Search school, city, OPP ID, salesperson…" : "Search school, city, OPP ID…"} type="search" className="input col-span-2" />
+        <input name="q" defaultValue={params.q} placeholder={isManager ? "Search name, city, OPP ID, salesperson…" : "Search name, city, OPP ID…"} type="search" className="input col-span-2" />
         <FilterToggle active={[params.stage, params.programme, params.approval, params.owner].filter(Boolean).length}>
         <SearchSelect name="stage" defaultValue={params.stage ?? ""} className="input"><option value="">All stages</option>{OPP_STAGES.map((s) => <option key={s.name}>{s.name}</option>)}</SearchSelect>
         <SearchSelect name="programme" defaultValue={params.programme ?? ""} className="input"><option value="">All programmes</option>{programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SearchSelect>

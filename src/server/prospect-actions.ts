@@ -11,7 +11,8 @@ import { assignableUserIds, canEditProspect, canViewProspect } from "@/lib/scope
 import { findDuplicates, normaliseName, phoneKey, type DuplicateInput } from "@/lib/duplicates";
 import { PRIORITIES, TASK_PRIORITIES } from "@/lib/constants";
 import { toStages } from "@/lib/nep-stages";
-import { FACILITIES, parseMapsCoordinates } from "@/lib/school-profile";
+import { ALL_FACILITIES, parseMapsCoordinates } from "@/lib/school-profile";
+import { DELIVERY_MODES, WORDS, accountTypeOf, isCoaching, toExams } from "@/lib/account-type";
 import { num, str } from "@/lib/format";
 import { nextCrmId } from "./crm-id";
 import { checkProspectContacts } from "@/lib/contact-validation";
@@ -79,8 +80,10 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
   const id = str(formData.get("id"));
 
   const schoolName = str(formData.get("schoolName"));
+  const accountType = accountTypeOf(str(formData.get("accountType")));
+  const coaching = isCoaching(accountType);
   const fieldErrors: Record<string, string> = {};
-  if (!schoolName) fieldErrors.schoolName = "School name is required";
+  if (!schoolName) fieldErrors.schoolName = `${WORDS[accountType].Noun} name is required`;
   const priority = str(formData.get("priority")) ?? "Warm";
   if (!(PRIORITIES as readonly string[]).includes(priority)) fieldErrors.priority = "Invalid priority";
 
@@ -106,7 +109,10 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
   const cv = checked.values;
 
   const programmeIds = formData.getAll("programmes").map(String);
-  const grades = toStages(formData.getAll("grades").map(String)).stages;
+  // Board, NEP stages and affiliation are school-only; exams and teaching mode are coaching-only.
+  const grades = coaching ? [] : toStages(formData.getAll("grades").map(String)).stages;
+  const exams = coaching ? toExams(formData.getAll("exams").map(String)).exams : [];
+  const deliveryMode = coaching ? str(formData.get("deliveryMode")) : null;
 
   // Assignment rules: users without assign rights always own what they create.
   const allUsers = await prisma.user.findMany({ select: { id: true, managerId: true } });
@@ -129,9 +135,12 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
   if (establishedYear != null && (establishedYear < 1800 || establishedYear > new Date().getFullYear()))
     return { fieldErrors: { establishedYear: "Enter a year like 1998" }, error: "Please fix the highlighted fields." };
   const data = {
+    accountType,
+    exams: exams.join(","),
+    deliveryMode: deliveryMode && DELIVERY_MODES.includes(deliveryMode) ? deliveryMode : null,
     schoolName: schoolName!,
     nameKey: normaliseName(schoolName!),
-    category: str(formData.get("category")),
+    category: coaching ? null : str(formData.get("category")),
     schoolType: str(formData.get("schoolType")),
     website: str(formData.get("website")),
     email: cv.email,
@@ -150,7 +159,7 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     studentCount: int("studentCount"),
     branchCount: num(formData.get("branchCount")),
     grades: grades.join(","),
-    affiliationNo: str(formData.get("affiliationNo")),
+    affiliationNo: coaching ? null : str(formData.get("affiliationNo")),
     managementName: str(formData.get("managementName")),
     principalName: str(formData.get("principalName")),
     principalPhone: cv.principalPhone,
@@ -163,7 +172,7 @@ export async function saveProspect(_prev: SaveProspectState | undefined, formDat
     teacherCount: int("teacherCount"),
     feeMin,
     feeMax,
-    facilities: formData.getAll("facilities").map(String).filter((f) => FACILITIES.includes(f)).join(","),
+    facilities: formData.getAll("facilities").map(String).filter((f) => ALL_FACILITIES.includes(f)).join(","),
     currentPartners: str(formData.get("currentPartners")),
     leadSourceId: str(formData.get("leadSourceId")),
     channelId: str(formData.get("channelId")),
@@ -310,7 +319,7 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
     "managementName", "principalName", "principalPhone", "principalEmail", "coordinatorName", "coordinatorPhone",
     "coordinatorEmail", "mediumOfInstruction", "establishedYear", "teacherCount", "feeMin", "feeMax", "currentPartners",
     "leadSourceId", "channelId", "assignedToId", "reportingManagerId", "estimatedPotential",
-    "programmeOther",
+    "programmeOther", "deliveryMode",
   ] as const;
   const fill: Record<string, unknown> = {};
   const filled: string[] = [];
@@ -321,6 +330,7 @@ export async function mergeProspects(_prev: SimpleState | undefined, formData: F
     }
   }
   if (!primary.grades && dup.grades) fill.grades = dup.grades;
+  if (!primary.exams && dup.exams) fill.exams = dup.exams;
   if (dup.facilities) fill.facilities = [...new Set([...primary.facilities.split(","), ...dup.facilities.split(",")].filter(Boolean))].join(",");
   if (dup.remarks)
     fill.remarks = [primary.remarks, `[Merged from ${dup.crmId}] ${dup.remarks}`].filter(Boolean).join("\n");

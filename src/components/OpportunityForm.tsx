@@ -39,16 +39,16 @@ export function OpportunityForm({
       <section className="card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
         {!initial && (
           <div className="sm:col-span-2">
-            <label className="label">School *</label>
+            <label className="label">School / institute *</label>
             <SearchSelect name="prospectId" defaultValue={defaultProspectId ?? ""} className="input" required>
-              <option value="" disabled>Select school…</option>
+              <option value="" disabled>Select school or institute…</option>
               {schools.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </SearchSelect>
           </div>
         )}
         <div className="sm:col-span-2">
           <label className="label">Opportunity name</label>
-          <input name="name" defaultValue={initial?.name} className="input" placeholder="Defaults to “<school> <academic year>”" />
+          <input name="name" defaultValue={initial?.name} className="input" placeholder="Defaults to “<name> <academic year>”" />
         </div>
         <div>
           <label className="label">Academic year</label>

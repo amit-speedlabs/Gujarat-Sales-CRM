@@ -66,7 +66,7 @@ export function UserForm({ user, managers }: { user?: U; managers: { id: string;
         <input name="password" type="password" minLength={8} className="input" placeholder={user ? "Leave blank to keep" : "At least 8 characters"} />
       </div>
       <div className="sm:col-span-2">
-        <span className="label">States covered (State Heads and RSMs see every school in these states)</span>
+        <span className="label">States covered (State Heads and RSMs see every school and institute in these states)</span>
         <div className="flex flex-wrap gap-2">
           {STATES.map((s) => (
             <label key={s} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">

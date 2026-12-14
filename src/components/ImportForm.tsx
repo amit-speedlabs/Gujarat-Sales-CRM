@@ -39,7 +39,7 @@ export function ImportForm() {
       {state?.rows && (
         <div className="max-h-96 overflow-auto rounded-lg border border-slate-200">
           <table className="min-w-full text-sm">
-            <thead className="sticky top-0 bg-slate-50"><tr><th className="th">Row</th><th className="th">School</th><th className="th">Result</th><th className="th">Detail</th></tr></thead>
+            <thead className="sticky top-0 bg-slate-50"><tr><th className="th">Row</th><th className="th">Name</th><th className="th">Result</th><th className="th">Detail</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {state.rows.map((r) => (
                 <tr key={r.row}><td className="td tabular-nums">{r.row}</td><td className="td">{r.school}</td><td className="td"><span className={`badge ${STYLE[r.status]}`}>{LABEL[r.status]}</span></td><td className="td text-xs text-slate-600">{r.detail}</td></tr>

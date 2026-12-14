@@ -106,11 +106,11 @@ export default async function VisitsAndMeetingsPage({ searchParams }: { searchPa
     ["done", "Done"], ["upcoming", "Upcoming"], ["overdue", "Outcome pending"],
     ...(reviewer ? [["review", "Needs review"] as [string, string]] : []), ["cancelled", "Cancelled"],
   ];
-  const searchPlaceholder = isManager ? "Search school, salesperson, outcome…" : "Search school, city, outcome…";
+  const searchPlaceholder = isManager ? "Search name, salesperson, outcome…" : "Search name, city, outcome…";
 
   return (
     <>
-      <PageHeader title="Visits & Meetings" subtitle={isManager ? "Field visits and meetings across your team" : "Your field visits and meetings with schools"}
+      <PageHeader title="Visits & Meetings" subtitle={isManager ? "Field visits and meetings across your team" : "Your field visits and meetings with schools and institutes"}
         actions={<>
           <Link href="/daily-report" className="btn-secondary"><Icon name="chat" /> Daily report</Link>
           {can(user.role, "prospects.edit") && <>
@@ -157,7 +157,7 @@ export default async function VisitsAndMeetingsPage({ searchParams }: { searchPa
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Field visits" value={fieldVisits.length} />
           <StatCard label="Meetings held" value={items.length - fieldVisits.length} />
-          <StatCard label="Schools covered" value={new Set(items.map((a) => a.prospect.id)).size} />
+          <StatCard label="Places covered" value={new Set(items.map((a) => a.prospect.id)).size} />
           <StatCard label="GPS verified" value={inPerson.length ? `${Math.round((gps / inPerson.length) * 100)}%` : "—"} hint={`${gps} of ${inPerson.length} in person`} />
         </div>
       )}

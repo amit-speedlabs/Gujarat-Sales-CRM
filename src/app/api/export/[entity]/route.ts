@@ -6,21 +6,23 @@ import { activityScopeWhere, prospectScopeWhere, type ScopeUser } from "@/lib/sc
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
 import { formatStages } from "@/lib/nep-stages";
+import { ACCOUNT_TYPE_LABELS, formatExams, typeParam, type AccountType } from "@/lib/account-type";
 import { resolveRange } from "@/lib/format";
 import { teamActivity } from "@/server/metrics";
 
 type Range = ReturnType<typeof resolveRange>;
-type Ctx = { su: ScopeUser; teamIds: string[]; range: Range };
+type Ctx = { su: ScopeUser; teamIds: string[]; range: Range; accountType?: AccountType };
 
 const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
-  async prospects({ su, teamIds }) {
+  async prospects({ su, teamIds, accountType }) {
     const rows = await prisma.prospect.findMany({
-      where: { AND: [prospectScopeWhere(su, teamIds), { isActive: true }] },
+      where: { AND: [prospectScopeWhere(su, teamIds), { isActive: true }, accountType ? { accountType } : {}] },
       include: { stage: true, leadSource: true, channel: true, assignedTo: { select: { name: true, email: true } }, reportingManager: { select: { name: true } }, programmes: { include: { programme: true } } },
       orderBy: { crmId: "asc" },
     });
     return toCsv(rows, [
-      ["CRM ID", (p) => p.crmId], ["School Name", (p) => p.schoolName], ["Category", (p) => p.category], ["Type", (p) => p.schoolType],
+      ["CRM ID", (p) => p.crmId], ["School Name", (p) => p.schoolName], ["Account Type", (p) => ACCOUNT_TYPE_LABELS[p.accountType] ?? p.accountType],
+      ["Category", (p) => p.category], ["Type", (p) => p.schoolType], ["Exams", (p) => formatExams(p.exams, "; ")], ["Teaching Mode", (p) => p.deliveryMode],
       ["Phone", (p) => p.phone], ["Email", (p) => p.email], ["Website", (p) => p.website], ["Address", (p) => p.address],
       ["PIN", (p) => p.pinCode], ["Country", (p) => p.country], ["State", (p) => p.state], ["District", (p) => p.district],
       ["City", (p) => p.city], ["Area", (p) => p.area], ["Latitude", (p) => p.latitude], ["Longitude", (p) => p.longitude],
@@ -69,7 +71,7 @@ const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
     const ids = can(su.role, "prospects.viewAll") ? (await prisma.user.findMany({ select: { id: true } })).map((u) => u.id) : teamIds;
     const rows = await teamActivity(ids, range.start, range.end);
     return toCsv(rows, [
-      ["Salesperson", (r) => r.name], ["Role", (r) => r.role], ["Visits", (r) => r.visits], ["Schools Visited", (r) => r.schoolsVisited],
+      ["Salesperson", (r) => r.name], ["Role", (r) => r.role], ["Visits", (r) => r.visits], ["Places Visited", (r) => r.schoolsVisited],
       ["GPS Visits", (r) => r.gpsVisits], ["Meetings Held", (r) => r.meetingsHeld], ["Tasks Done", (r) => r.tasksDone], ["Overdue Tasks", (r) => r.overdueTasks],
       ["New Prospects", (r) => r.newProspects], ["Opportunities Created", (r) => r.oppsCreated], ["Open Pipeline", (r) => r.openPipeline], ["Won Value", (r) => r.wonValue],
     ]);
@@ -86,7 +88,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   const sp = req.nextUrl.searchParams;
   const range = resolveRange({ from: sp.get("from") ?? undefined, to: sp.get("to") ?? undefined }, "month");
   const teamIds = await getTeamIds(user.id);
-  const csv = await fn({ su: { id: user.id, role: user.role, states: user.states }, teamIds, range });
+  const csv = await fn({ su: { id: user.id, role: user.role, states: user.states }, teamIds, range, accountType: typeParam(sp.get("type")) });
   await audit(prisma, user.id, "export", entity, null, { from: range.from, to: range.to });
   const suffix = ["prospects", "opportunities"].includes(entity) ? new Date().toISOString().slice(0, 10) : `${range.from}_to_${range.to}`;
   return new NextResponse(csv, {

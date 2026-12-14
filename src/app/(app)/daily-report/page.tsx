@@ -77,7 +77,7 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard label="Field visits" value={t.visits} />
             <StatCard label="Meetings" value={t.meetings} />
-            <StatCard label="New schools" value={report.newSchools.length} />
+            <StatCard label="New schools / institutes" value={report.newSchools.length} />
             <StatCard label="Photos" value={t.photos} />
           </div>
 
@@ -107,9 +107,9 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
           )}
 
           {(report.newSchools.length > 0 || report.stageMoves.length > 0 || report.newDeals.length > 0 || report.closedDeals.length > 0) && (
-            <Section title="Schools and opportunities">
+            <Section title="New records and opportunities">
               <ul className="space-y-1 text-sm text-slate-700">
-                {report.newSchools.map((s, i) => <li key={`n${i}`}>• New school: {s.school}{s.city ? `, ${s.city}` : ""}</li>)}
+                {report.newSchools.map((s, i) => <li key={`n${i}`}>• New: {s.school}{s.city ? `, ${s.city}` : ""}</li>)}
                 {report.stageMoves.map((m, i) => <li key={`m${i}`}>• {m.school}: {m.from ? `${m.from} → ` : ""}{m.to}</li>)}
                 {report.newDeals.map((d, i) => <li key={`d${i}`}>• New opportunity: {d.school} · {inr(d.amount)} ({d.stage})</li>)}
                 {report.closedDeals.map((d, i) => <li key={`c${i}`}>• {d.won ? "Won" : "Lost"}: {d.school} · {inr(d.amount)}</li>)}

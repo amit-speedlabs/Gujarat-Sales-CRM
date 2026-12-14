@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { COUNTRIES, GEO, STATES } from "@/lib/geo";
-import { PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
+import { PRIORITIES } from "@/lib/constants";
+import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, DELIVERY_MODES, EXAMS, WORDS, accountTypeOf, parseExams, type AccountType } from "@/lib/account-type";
 import { NEP_STAGES, parseStages } from "@/lib/nep-stages";
-import { BOARDS, BOARD_LABELS, CONTACT_ROLES, FACILITIES, MEDIUMS, mapsSearchLink, parseMapsCoordinates } from "@/lib/school-profile";
+import { BOARDS, BOARD_LABELS, MEDIUMS, mapsSearchLink, parseMapsCoordinates } from "@/lib/school-profile";
 import { formatDate } from "@/lib/format";
 import { checkEmail, checkPhone, checkProspectContacts } from "@/lib/contact-validation";
 import { checkDuplicates, saveProspect, type DuplicateView } from "@/server/prospect-actions";
@@ -17,7 +18,8 @@ type UserOption = { id: string; name: string; managerId: string | null };
 type Contact = { name: string; designation?: string; department?: string; phone?: string; email?: string; isDecisionMaker?: boolean };
 
 export type ProspectFormValues = Partial<{
-  id: string; crmId: string; schoolName: string; category: string | null; schoolType: string | null;
+  id: string; crmId: string; accountType: string; exams: string; deliveryMode: string | null;
+  schoolName: string; category: string | null; schoolType: string | null;
   website: string | null; email: string | null; phone: string | null; address: string | null; pinCode: string | null;
   country: string; state: string | null; district: string | null; city: string | null; area: string | null;
   latitude: number | null; longitude: number | null; mapsUrl: string | null;
@@ -65,6 +67,9 @@ export function ProspectForm({
   users: UserOption[]; managers: UserOption[]; canAssign: boolean; currentUserId: string;
 }) {
   const isEdit = !!initial?.id;
+  const [accountType, setAccountType] = useState<AccountType>(accountTypeOf(initial?.accountType));
+  const w = WORDS[accountType];
+  const coaching = accountType === "Coaching";
   const [state, formAction, pending] = useActionState(saveProspect, undefined);
   const [, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
@@ -90,7 +95,7 @@ export function ProspectForm({
     if (!url.trim()) return setMapsNote(null);
     const c = parseMapsCoordinates(url);
     if (c) { setCoords(c.lat, c.lng); setMapsNote(`Location set from the link: ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`); }
-    else setMapsNote("Short links don't include coordinates. Open the link, then copy the full address-bar URL, or tap \"Use my current location\" at the school.");
+    else setMapsNote(`Short links don't include coordinates. Open the link, then copy the full address-bar URL, or tap "Use my current location" at the ${w.noun}.`);
   };
   const findOnMaps = () => {
     const f = formRef.current!;
@@ -196,7 +201,7 @@ export function ProspectForm({
               {state?.duplicates && (
                 <button type="button" className="btn-secondary mt-3" disabled={pending}
                   onClick={(e) => submit(e as unknown as React.FormEvent<HTMLFormElement>, true)}>
-                  This is a different school, create anyway
+                  This is a different {w.noun}, create anyway
                 </button>
               )}
             </div>
@@ -204,32 +209,57 @@ export function ProspectForm({
         </div>
       )}
 
+      <fieldset className="card p-4 sm:p-5">
+        <legend className="sr-only">Account type</legend>
+        <h2 className="mb-1 text-sm font-semibold text-slate-800">What are you adding?</h2>
+        <p className="mb-3 text-xs text-slate-500">The form below shows the fields that fit the type.</p>
+        <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+          {ACCOUNT_TYPES.map((t) => (
+            <label key={t} className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:font-medium">
+              <input type="radio" name="accountType" value={t} checked={accountType === t} onChange={() => setAccountType(t)} className="sr-only" />
+              <Icon name={t === "Coaching" ? "book" : "school"} className="h-4 w-4" />
+              {ACCOUNT_TYPE_LABELS[t]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
       <Fieldset title="Basic information">
-        <F label="School name" name="schoolName" required error={errors.schoolName} className="sm:col-span-2">
+        <F label={`${w.Noun} name`} name="schoolName" required error={errors.schoolName} className="sm:col-span-2">
           <input id="schoolName" name="schoolName" defaultValue={v(initial?.schoolName)} className="input" required autoFocus={!isEdit} />
         </F>
-        <F label="School code / CRM ID" name="crmId">
+        <F label="CRM ID" name="crmId">
           <input id="crmId" className="input bg-slate-50" value={initial?.crmId ?? "Auto-generated on save"} readOnly />
         </F>
-        <F label="Board" name="category">
-          <SearchSelect id="category" name="category" defaultValue={v(initial?.category)} className="input">
+        {!coaching && (
+          <F label="Board" name="category">
+            <SearchSelect id="category" name="category" defaultValue={v(initial?.category)} className="input">
+              <option value="">Select…</option>
+              {BOARDS.map((c) => <option key={c} value={c}>{BOARD_LABELS[c] ?? c}</option>)}
+            </SearchSelect>
+          </F>
+        )}
+        <F label={w.typeField} name="schoolType">
+          <SearchSelect key={accountType} id="schoolType" name="schoolType" defaultValue={w.types.includes(v(initial?.schoolType)) ? v(initial?.schoolType) : ""} className="input">
             <option value="">Select…</option>
-            {BOARDS.map((c) => <option key={c} value={c}>{BOARD_LABELS[c] ?? c}</option>)}
+            {w.types.map((c) => <option key={c}>{c}</option>)}
           </SearchSelect>
         </F>
-        <F label="School type" name="schoolType">
-          <SearchSelect id="schoolType" name="schoolType" defaultValue={v(initial?.schoolType)} className="input">
-            <option value="">Select…</option>
-            {SCHOOL_TYPES.map((c) => <option key={c}>{c}</option>)}
-          </SearchSelect>
-        </F>
+        {coaching && (
+          <F label="Teaching mode" name="deliveryMode">
+            <SearchSelect id="deliveryMode" name="deliveryMode" defaultValue={v(initial?.deliveryMode)} className="input">
+              <option value="">Select…</option>
+              {DELIVERY_MODES.map((c) => <option key={c}>{c}</option>)}
+            </SearchSelect>
+          </F>
+        )}
         <F label="Website" name="website">
           <input id="website" name="website" type="url" defaultValue={v(initial?.website)} className="input" placeholder="https://" />
         </F>
-        <F label="School email" name="email" error={errors.email}>
-          <input id="email" name="email" type="email" defaultValue={v(initial?.email)} className="input" placeholder="name@school.in" onBlur={checkField("email")} />
+        <F label={`${w.Noun} email`} name="email" error={errors.email}>
+          <input id="email" name="email" type="email" defaultValue={v(initial?.email)} className="input" placeholder={coaching ? "name@institute.in" : "name@school.in"} onBlur={checkField("email")} />
         </F>
-        <F label="School phone" name="phone" error={errors.phone}>
+        <F label={`${w.Noun} phone`} name="phone" error={errors.phone}>
           <input id="phone" name="phone" type="tel" defaultValue={v(initial?.phone)} className="input" placeholder={PHONE_HINT} onBlur={checkField("phone")} />
         </F>
         <F label="PIN code" name="pinCode">
@@ -270,9 +300,9 @@ export function ProspectForm({
         </F>
         <F label="Google Maps link" name="mapsUrl" className="sm:col-span-2 lg:col-span-3">
           <div className="flex gap-2">
-            <input id="mapsUrl" name="mapsUrl" type="url" defaultValue={v(initial?.mapsUrl)} className="input" placeholder="Paste the school's Google Maps link"
+            <input id="mapsUrl" name="mapsUrl" type="url" defaultValue={v(initial?.mapsUrl)} className="input" placeholder={`Paste the ${w.noun}'s Google Maps link`}
               onBlur={(e) => readMapsLink(e.target.value)} onPaste={(e) => readMapsLink(e.clipboardData.getData("text"))} />
-            <button type="button" className="btn-secondary shrink-0" onClick={findOnMaps} title="Search Google Maps for this school">
+            <button type="button" className="btn-secondary shrink-0" onClick={findOnMaps} title={`Search Google Maps for this ${w.noun}`}>
               <Icon name="map" className="h-4 w-4" /> Find
             </button>
           </div>
@@ -291,17 +321,32 @@ export function ProspectForm({
         </div>
       </Fieldset>
 
-      <Fieldset title="School profile">
-        <F label="Approx. number of students" name="studentCount">
+      <Fieldset title={w.profile}>
+        {coaching && (
+          <div className="sm:col-span-2 lg:col-span-3">
+            <span className="label">Courses / exams offered</span>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {EXAMS.map((e) => (
+                <label key={e.key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                  <input type="checkbox" name="exams" value={e.key} defaultChecked={parseExams(initial?.exams).includes(e.key)} className="accent-brand-600" />
+                  {e.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        <F label={coaching ? w.students : "Approx. number of students"} name="studentCount">
           <input id="studentCount" name="studentCount" type="number" min={0} defaultValue={v(initial?.studentCount)} className="input" />
         </F>
-        <F label="Number of branches" name="branchCount">
+        <F label={w.branches} name="branchCount">
           <input id="branchCount" name="branchCount" type="number" min={0} defaultValue={v(initial?.branchCount)} className="input" />
         </F>
-        <F label="Board affiliation number" name="affiliationNo">
-          <input id="affiliationNo" name="affiliationNo" defaultValue={v(initial?.affiliationNo)} className="input" />
-        </F>
-        <F label="Number of teachers" name="teacherCount">
+        {!coaching && (
+          <F label="Board affiliation number" name="affiliationNo">
+            <input id="affiliationNo" name="affiliationNo" defaultValue={v(initial?.affiliationNo)} className="input" />
+          </F>
+        )}
+        <F label={w.teachers} name="teacherCount">
           <input id="teacherCount" name="teacherCount" type="number" min={0} defaultValue={v(initial?.teacherCount)} className="input" />
         </F>
         <F label="Medium of instruction" name="mediumOfInstruction">
@@ -313,20 +358,20 @@ export function ProspectForm({
         <F label="Year established" name="establishedYear" error={errors.establishedYear}>
           <input id="establishedYear" name="establishedYear" type="number" min={1800} max={new Date().getFullYear()} defaultValue={v(initial?.establishedYear)} className="input" placeholder="e.g. 2004" />
         </F>
-        <F label="Annual fee per student (₹)" name="feeMin" className="sm:col-span-2 lg:col-span-1">
+        <F label={w.fee} name="feeMin" className="sm:col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2">
             <input id="feeMin" name="feeMin" inputMode="numeric" defaultValue={v(initial?.feeMin)} className="input" placeholder="From" aria-label="Fee from" />
             <span className="text-slate-400">–</span>
             <input id="feeMax" name="feeMax" inputMode="numeric" defaultValue={v(initial?.feeMax)} className="input" placeholder="To" aria-label="Fee to" />
           </div>
         </F>
-        <F label="Current ed-tech / coaching partners" name="currentPartners" className="sm:col-span-2">
-          <input id="currentPartners" name="currentPartners" defaultValue={v(initial?.currentPartners)} className="input" placeholder="e.g. Byju's for JEE, local robotics vendor" />
+        <F label={w.partners} name="currentPartners" className="sm:col-span-2">
+          <input id="currentPartners" name="currentPartners" defaultValue={v(initial?.currentPartners)} className="input" placeholder={w.partnersHint} />
         </F>
         <div className="sm:col-span-2 lg:col-span-3">
           <span className="label">Facilities</span>
-          <div className="flex flex-wrap gap-2">
-            {FACILITIES.map((f) => (
+          <div key={accountType} className="flex flex-wrap gap-2">
+            {w.facilities.map((f) => (
               <label key={f} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
                 <input type="checkbox" name="facilities" value={f} defaultChecked={initial?.facilities?.split(",").includes(f)} className="accent-brand-600" />
                 {f}
@@ -334,7 +379,7 @@ export function ProspectForm({
             ))}
           </div>
         </div>
-        <div className="sm:col-span-2 lg:col-span-3">
+        {!coaching && <div className="sm:col-span-2 lg:col-span-3">
           <span className="label">Grades</span>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {NEP_STAGES.map((s) => (
@@ -344,31 +389,31 @@ export function ProspectForm({
               </label>
             ))}
           </div>
-        </div>
-        <F label="School management / trust name" name="managementName" className="sm:col-span-2 lg:col-span-3">
+        </div>}
+        <F label={w.management} name="managementName" className="sm:col-span-2 lg:col-span-3">
           <input id="managementName" name="managementName" defaultValue={v(initial?.managementName)} className="input" />
         </F>
-        <F label="Principal name" name="principalName">
+        <F label={`${w.head} name`} name="principalName">
           <input id="principalName" name="principalName" defaultValue={v(initial?.principalName)} className="input" />
         </F>
-        <F label="Principal contact number" name="principalPhone" error={errors.principalPhone}>
+        <F label={`${w.headShort} contact number`} name="principalPhone" error={errors.principalPhone}>
           <input id="principalPhone" name="principalPhone" type="tel" defaultValue={v(initial?.principalPhone)} className="input" placeholder={PHONE_HINT} onBlur={checkField("phone")} />
         </F>
-        <F label="Principal email" name="principalEmail" error={errors.principalEmail}>
-          <input id="principalEmail" name="principalEmail" type="email" defaultValue={v(initial?.principalEmail)} className="input" placeholder="name@school.in" onBlur={checkField("email")} />
+        <F label={`${w.headShort} email`} name="principalEmail" error={errors.principalEmail}>
+          <input id="principalEmail" name="principalEmail" type="email" defaultValue={v(initial?.principalEmail)} className="input" placeholder={coaching ? "name@institute.in" : "name@school.in"} onBlur={checkField("email")} />
         </F>
-        <F label="School coordinator name" name="coordinatorName">
+        <F label={`${w.coordinator} name`} name="coordinatorName">
           <input id="coordinatorName" name="coordinatorName" defaultValue={v(initial?.coordinatorName)} className="input" />
         </F>
-        <F label="Coordinator contact number" name="coordinatorPhone" error={errors.coordinatorPhone}>
+        <F label={`${w.coordinatorShort} contact number`} name="coordinatorPhone" error={errors.coordinatorPhone}>
           <input id="coordinatorPhone" name="coordinatorPhone" type="tel" defaultValue={v(initial?.coordinatorPhone)} className="input" placeholder={PHONE_HINT} onBlur={checkField("phone")} />
         </F>
-        <F label="Coordinator email" name="coordinatorEmail" error={errors.coordinatorEmail}>
-          <input id="coordinatorEmail" name="coordinatorEmail" type="email" defaultValue={v(initial?.coordinatorEmail)} className="input" placeholder="name@school.in" onBlur={checkField("email")} />
+        <F label={`${w.coordinatorShort} email`} name="coordinatorEmail" error={errors.coordinatorEmail}>
+          <input id="coordinatorEmail" name="coordinatorEmail" type="email" defaultValue={v(initial?.coordinatorEmail)} className="input" placeholder={coaching ? "name@institute.in" : "name@school.in"} onBlur={checkField("email")} />
         </F>
         <div className="sm:col-span-2 lg:col-span-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="label mb-0">Coordinators, faculty and other contacts</span>
+            <span className="label mb-0">{coaching ? "Centre heads, faculty and other contacts" : "Coordinators, faculty and other contacts"}</span>
             <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setContacts([...contacts, { name: "" }])}>
               <Icon name="plus" className="h-3.5 w-3.5" /> Add contact
             </button>
@@ -418,7 +463,7 @@ export function ProspectForm({
               );
             })}
           </div>
-          <datalist id="contact-roles">{CONTACT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>
+          <datalist id="contact-roles">{w.contactRoles.map((r) => <option key={r} value={r} />)}</datalist>
         </div>
       </Fieldset>
 
@@ -477,7 +522,7 @@ export function ProspectForm({
 
       <fieldset className="card p-4 sm:p-5">
         <h2 className="mb-1 text-sm font-semibold text-slate-800">Interested programmes</h2>
-        <p className="mb-4 text-xs text-slate-500">Select every programme the school is interested in.</p>
+        <p className="mb-4 text-xs text-slate-500">Select every programme the {w.noun} is interested in.</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {programmes.map((p) => (
             <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">

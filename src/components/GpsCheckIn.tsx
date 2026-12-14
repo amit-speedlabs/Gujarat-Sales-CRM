@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Icon } from "./Icon";
 
 /** "Check in here" button: captures the device location and hands it to the form as hidden inputs. */
-export function GpsCheckIn({ hint = "Capture your location when you arrive at the school." }: { hint?: string }) {
+export function GpsCheckIn({ hint = "Capture your location when you arrive." }: { hint?: string }) {
   const [geo, setGeo] = useState<{ lat: number; lng: number; acc: number; at: string } | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);

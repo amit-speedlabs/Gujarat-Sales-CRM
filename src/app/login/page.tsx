@@ -11,7 +11,7 @@ export default function LoginPage() {
       <form action={action} className="card w-full max-w-sm p-6 sm:p-8">
         <div className="mb-6">
           <Image src="/brand/stemlearn-logo.png" alt="STEMLearn.AI" width={800} height={406} priority className="mx-auto mb-5 h-auto w-48" />
-          <h1 className="text-lg font-semibold">Sign in to School Sales CRM</h1>
+          <h1 className="text-lg font-semibold">Sign in to Sales CRM</h1>
           <p className="mt-1 text-sm text-slate-500">Use your work email and password.</p>
         </div>
         <label className="label" htmlFor="email">Email</label>

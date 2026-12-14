@@ -10,6 +10,7 @@ import { mapHeaders, type ImportField } from "@/lib/import-map";
 import { findDuplicates, normaliseName, phoneKey, type DuplicateCandidate } from "@/lib/duplicates";
 import { PRIORITIES, SCHOOL_TYPES } from "@/lib/constants";
 import { toStages } from "@/lib/nep-stages";
+import { COACHING, COACHING_TYPES, DELIVERY_MODES, SCHOOL, normaliseAccountType, toExams } from "@/lib/account-type";
 import { nextCrmId } from "./crm-id";
 import { EMAIL_FIELDS, PHONE_FIELDS, checkEmail, checkPhone } from "@/lib/contact-validation";
 
@@ -68,9 +69,19 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
       return v === "" ? null : v;
     };
     const schoolName = get("schoolName");
-    if (!schoolName) return report.push({ row: rowNo, school: "", status: "error", detail: "School name is missing" });
+    if (!schoolName) return report.push({ row: rowNo, school: "", status: "error", detail: "School / institute name is missing" });
 
     const problems: string[] = [];
+    // Account type: given, or Coaching when the row lists exams, otherwise School (old files).
+    const rawType = get("accountType");
+    const examList = toExams(get("exams"));
+    const accountType = normaliseAccountType(rawType) ?? (rawType ? null : examList.exams.length ? COACHING : SCHOOL);
+    if (!accountType) problems.push(`unknown account type “${rawType}” (use School or Coaching)`);
+    const coaching = accountType === COACHING;
+    if (coaching && examList.unknown.length) problems.push(`unknown course or exam “${examList.unknown.join(", ")}” (use JEE, NEET, GUJCET, Foundation, Boards, Olympiad, CUET, Commerce, Govt Exams, Other)`);
+    const rawMode = get("deliveryMode");
+    const deliveryMode = rawMode ? DELIVERY_MODES.find((m) => m.toLowerCase().startsWith(rawMode.toLowerCase().slice(0, 5))) ?? null : null;
+    if (coaching && rawMode && !deliveryMode) problems.push(`unknown teaching mode “${rawMode}” (use Offline, Online or Hybrid)`);
     // Same rules as the school form: Indian mobile or landline with STD code, well-formed email; saved in standard format.
     const clean: Record<string, string | null> = {};
     for (const [f, label] of Object.entries({ ...PHONE_FIELDS, ...EMAIL_FIELDS })) {
@@ -95,12 +106,12 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
       const p = programmes.find((x) => x.name.toLowerCase() === n.toLowerCase() || x.code?.toLowerCase() === n.toLowerCase());
       if (p) programmeIds.push(p.id); else problems.push(`unknown programme “${n}”`);
     }
-    const levels = toStages(get("grades"));
+    const levels = coaching ? { stages: [], unknown: [] } : toStages(get("grades"));
     if (levels.unknown.length) problems.push(`unknown grade or NEP stage “${levels.unknown.join(", ")}” (use Pre-Primary, Foundation, Preparatory, Middle, Secondary, Senior Secondary, or grade numbers like 1-12)`);
     if (problems.length) return report.push({ row: rowNo, school: schoolName, status: "error", detail: problems.join("; ") });
 
     const record = {
-      schoolName, city: get("city"), pinCode: get("pinCode"), phone: clean.phone, email, affiliationNo: get("affiliationNo"),
+      schoolName, city: get("city"), pinCode: get("pinCode"), phone: clean.phone, email, affiliationNo: coaching ? null : get("affiliationNo"),
     };
     const dup = findDuplicates(record, candidates).find((m) => m.level === "strong");
     if (dup) {
@@ -118,7 +129,8 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
       row: rowNo, school: schoolName, programmeIds,
       data: {
         ...record, nameKey: normaliseName(schoolName), phoneKey: phoneKey(record.phone),
-        category: normaliseBoard(get("category"), get("state")), schoolType: pick(SCHOOL_TYPES, get("schoolType")),
+        accountType: accountType ?? SCHOOL, exams: coaching ? examList.exams.join(",") : "", deliveryMode: coaching ? deliveryMode : null,
+        category: coaching ? null : normaliseBoard(get("category"), get("state")), schoolType: pick(coaching ? COACHING_TYPES : SCHOOL_TYPES, get("schoolType")),
         website: get("website"), address: get("address"), state: get("state"), district: get("district"), area: get("area"),
         latitude: toNum(get("latitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lat ?? null,
         longitude: toNum(get("longitude")) ?? parseMapsCoordinates(get("mapsUrl"))?.lng ?? null,
@@ -160,5 +172,5 @@ export async function importProspects(_prev: ImportResult | undefined, fd: FormD
   for (const r of report) if (r.status === "duplicate") r.status = "skipped";
   await audit(prisma, user.id, "import", "Prospect", null, { file: file.name, created, duplicates: counts.dup, errors: counts.err });
   revalidatePath("/schools");
-  return { rows: report, committed: true, unknownColumns: unknown, summary: `Imported ${created} schools. ${counts.dup} duplicates skipped, ${counts.err} rows had errors.` };
+  return { rows: report, committed: true, unknownColumns: unknown, summary: `Imported ${created} schools / institutes. ${counts.dup} duplicates skipped, ${counts.err} rows had errors.` };
 }

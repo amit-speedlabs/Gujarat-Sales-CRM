@@ -71,8 +71,8 @@ export function checkPhone(raw: string | null | undefined): CheckResult {
 }
 
 /** Field names → labels, used to build clear messages ("Principal phone: …"). */
-export const PHONE_FIELDS = { phone: "School phone", principalPhone: "Principal phone", coordinatorPhone: "Coordinator phone" } as const;
-export const EMAIL_FIELDS = { email: "School email", principalEmail: "Principal email", coordinatorEmail: "Coordinator email" } as const;
+export const PHONE_FIELDS = { phone: "Phone", principalPhone: "Principal / Director phone", coordinatorPhone: "Coordinator / Centre head phone" } as const;
+export const EMAIL_FIELDS = { email: "Email", principalEmail: "Principal / Director email", coordinatorEmail: "Coordinator / Centre head email" } as const;
 
 /**
  * Checks every school-level phone/email field plus the extra contacts list.

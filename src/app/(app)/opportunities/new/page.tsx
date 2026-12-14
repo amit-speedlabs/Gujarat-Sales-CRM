@@ -17,7 +17,7 @@ export default async function NewOpportunityPage({ searchParams }: { searchParam
   ]);
   return (
     <>
-      <PageHeader title="New opportunity" subtitle="Record the programmes the school is buying and their value." />
+      <PageHeader title="New opportunity" subtitle="Record the programmes the school or institute is buying and their value." />
       <div className="max-w-4xl">
         <OpportunityForm schools={schools} programmes={programmes.map((p) => ({ id: p.id, label: p.name }))} owners={owners.map((o) => ({ id: o.id, label: o.name }))}
           defaultProspectId={prospect} defaultYear={academicYear()} threshold={threshold} currentUserId={user.id} />

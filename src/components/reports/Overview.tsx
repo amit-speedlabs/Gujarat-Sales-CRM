@@ -60,8 +60,8 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
     <div className="space-y-6">
       <p className="text-sm text-slate-600">Figures for {ctx.range.from} to {ctx.range.to}, compared with the same number of days just before. Pipeline and forecast are as of today.</p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="New schools" value={newNow} change={changePct(newNow, newPrev)} />
-        <Kpi label="School visits" value={visNow.length} change={changePct(visNow.length, visPrev)} hint={visNow.length ? `${pct(visNow.filter((v) => v.checkInLat != null).length, visNow.length)}% GPS-verified` : undefined} />
+        <Kpi label={ctx.accountType === "Coaching" ? "New institutes" : ctx.accountType === "School" ? "New schools" : "New schools & institutes"} value={newNow} change={changePct(newNow, newPrev)} />
+        <Kpi label="Field visits" value={visNow.length} change={changePct(visNow.length, visPrev)} hint={visNow.length ? `${pct(visNow.filter((v) => v.checkInLat != null).length, visNow.length)}% GPS-verified` : undefined} />
         <Kpi label="Meetings held" value={meetNow} change={changePct(meetNow, meetPrev)} />
         <Kpi label="Opportunities created" value={oppNow} change={changePct(oppNow, oppPrev)} />
         <Kpi label="Revenue won" value={compactINR(deals.wonValue)} change={changePct(deals.wonValue, dealsPrev.wonValue)} hint={`${deals.won} deal${deals.won === 1 ? "" : "s"}`} />
@@ -71,7 +71,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-        <Section title="New schools · 6 months"><ColumnChart points={bucketByMonth(prospects, (p) => p.createdAt, months)} /></Section>
+        <Section title="New accounts · 6 months"><ColumnChart points={bucketByMonth(prospects, (p) => p.createdAt, months)} /></Section>
         <Section title="Visits · 6 months"><ColumnChart points={bucketByMonth(visits, (v) => v.scheduledAt, months)} /></Section>
         <Section title="Meetings held · 6 months"><ColumnChart points={bucketByMonth(meetings, (m) => m.completedAt, months)} /></Section>
         <Section title="Revenue won · 6 months"><ColumnChart format={compactINR} points={bucketByMonth(opps.filter((o) => o.stage === "Won"), (o) => o.closedAt, months, (o) => o.amount)} /></Section>

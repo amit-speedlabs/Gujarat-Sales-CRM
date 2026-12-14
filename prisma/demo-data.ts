@@ -7,6 +7,7 @@ import { OPP_STAGES, stageProbability, LOST_REASONS } from "../src/lib/opportuni
 import { FACILITIES } from "../src/lib/school-profile";
 import { ACTIVITY_OUTCOMES, ACTIVITY_PURPOSES } from "../src/lib/constants";
 import { NEP_STAGE_KEYS } from "../src/lib/nep-stages";
+import { COACHING_FACILITIES, COACHING_TYPES, DELIVERY_MODES, EXAM_KEYS } from "../src/lib/account-type";
 
 // Small deterministic RNG so every seed produces the same demo.
 let seed = 42;
@@ -28,6 +29,8 @@ const PLACES: { city: string; district: string; lat: number; lng: number; team: 
 ];
 const PREFIX = ["Shanti", "Sardar", "Gyan", "Vidya", "Sanskar", "Navjeevan", "Prakash", "Sunrise", "Green Valley", "Little Flower", "Om", "Kendriya", "Saraswati", "Tapovan", "Global", "Riverside", "Silver Oak", "Apex", "Lotus", "Nirma"];
 const SUFFIX = ["Vidyalaya", "Public School", "International School", "High School", "Vidya Mandir", "Academy", "English School", "Convent School"];
+const C_PREFIX = ["Akash", "Vidyadeep", "Momentum", "Pinnacle", "Catalyst", "Eklavya", "Sankalp", "Prayas", "Quantum", "Gurukul"];
+const C_SUFFIX = ["Classes", "Career Academy", "Coaching Centre", "Tutorials", "Institute"];
 const FIRST = ["Hetal", "Rakesh", "Nirali", "Mehul", "Komal", "Bhavesh", "Priya", "Jignesh", "Falguni", "Ketan", "Dipika", "Harsh"];
 const LAST = ["Patel", "Shah", "Desai", "Joshi", "Mehta", "Trivedi", "Parikh", "Vyas", "Pandya", "Bhatt"];
 const person = () => `${pick(FIRST)} ${pick(LAST)}`;
@@ -49,11 +52,13 @@ export async function seedDemoData(prisma: PrismaClient, users: { asmA: User; as
     const place = pick(PLACES);
     const owner = place.team === "A" ? pick(users.teamA) : pick(users.teamS);
     const mgr = place.team === "A" ? users.asmA : users.asmS;
+    // Every fourth record is a coaching institute.
+    const coaching = i % 4 === 3;
     const board = rnd() < 0.5 ? "CBSE" : rnd() < 0.6 ? "GSEB" : pick(["ICSE", "IB", "Cambridge", "Other"]);
-    const students = rnd() < 0.08 ? null : pick([350, 600, 850, 1200, 1500, 1900, 2400, 3000, 4200]) + int(-80, 80);
+    const students = rnd() < 0.08 ? null : coaching ? pick([60, 150, 280, 450, 900, 1600, 3500]) + int(-20, 20) : pick([350, 600, 850, 1200, 1500, 1900, 2400, 3000, 4200]) + int(-80, 80);
     const feeBase = board === "IB" || board === "Cambridge" ? int(150, 320) : board === "GSEB" ? int(12, 45) : int(30, 120);
     const rich = rnd() > 0.3;
-    const name = `${pick(PREFIX)} ${pick(SUFFIX)}, ${place.city}`;
+    const name = coaching ? `${pick(C_PREFIX)} ${pick(C_SUFFIX)}, ${place.city}` : `${pick(PREFIX)} ${pick(SUFFIX)}, ${place.city}`;
     const createdDays = int(5, 180);
     // How far along the funnel this school has gone, plus closed-out outcomes.
     const r = rnd();
@@ -66,8 +71,11 @@ export async function seedDemoData(prisma: PrismaClient, users: { asmA: User; as
     await prisma.$transaction(async (tx) => {
       const p = await tx.prospect.create({
         data: {
-          crmId: await nextCrmId(tx), schoolName: name, nameKey: normaliseName(name), category: board,
-          schoolType: pick(["Private", "Private", "Trust-managed", "Chain School", "Semi-Government"]),
+          crmId: await nextCrmId(tx), schoolName: name, nameKey: normaliseName(name), category: coaching ? null : board,
+          accountType: coaching ? "Coaching" : "School",
+          exams: coaching ? EXAM_KEYS.filter((k, j) => (j < 4 ? rnd() < 0.45 : rnd() < 0.12) && k !== "Other").join(",") : "",
+          deliveryMode: coaching && rnd() < 0.8 ? pick(DELIVERY_MODES) : null,
+          schoolType: coaching ? pick(COACHING_TYPES) : pick(["Private", "Private", "Trust-managed", "Chain School", "Semi-Government"]),
           phone: phone(), phoneKey: null, email: rich ? `office${i}@school.example` : null,
           address: rich ? `${int(1, 200)}, ${pick(["Ring Road", "Station Road", "College Road", "Highway", "Main Bazaar"])}` : null,
           pinCode: rich ? String(int(360000, 396999)) : null, state: "Gujarat", district: place.district, city: place.city,
@@ -76,9 +84,9 @@ export async function seedDemoData(prisma: PrismaClient, users: { asmA: User; as
           feeMin: rnd() < 0.75 ? feeBase * 1000 : null, feeMax: rnd() < 0.75 ? Math.round(feeBase * 1.35) * 1000 : null,
           mediumOfInstruction: rnd() < 0.85 ? (board === "GSEB" ? pick(["Gujarati", "English", "Bilingual (English + Gujarati)"]) : "English") : null,
           establishedYear: rnd() < 0.6 ? int(1965, 2018) : null,
-          grades: rnd() < 0.85 ? NEP_STAGE_KEYS.slice(0, pick([4, 5, 6, 6])).join(",") : "",
-          facilities: FACILITIES.filter(() => rnd() < 0.45).join(","),
-          affiliationNo: rich ? String(int(430000, 439999)) : null, managementName: rich ? `${pick(PREFIX)} Education Trust` : null,
+          grades: coaching ? "" : rnd() < 0.85 ? NEP_STAGE_KEYS.slice(0, pick([4, 5, 6, 6])).join(",") : "",
+          facilities: (coaching ? COACHING_FACILITIES : FACILITIES).filter(() => rnd() < 0.45).join(","),
+          affiliationNo: rich && !coaching ? String(int(430000, 439999)) : null, managementName: rich ? (coaching ? `${pick(C_PREFIX)} Edu Pvt Ltd` : `${pick(PREFIX)} Education Trust`) : null,
           principalName: rnd() < 0.85 ? `Dr. ${person()}` : null, principalPhone: rnd() < 0.7 ? phone() : null,
           coordinatorName: rnd() < 0.55 ? person() : null, coordinatorPhone: rnd() < 0.55 ? phone() : null,
           leadSourceId: pick(sources).id, channelId: pick(channels).id, assignedToId: owner.id, reportingManagerId: mgr.id,

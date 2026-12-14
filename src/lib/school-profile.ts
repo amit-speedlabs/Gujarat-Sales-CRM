@@ -1,5 +1,8 @@
 // School profile vocabulary and pure helpers (size and fee bands, profile completeness,
 // Google Maps link parsing). Pure so they can be unit-tested and reused in analytics.
+// Coaching institutes share most of this; their own lists live in ./account-type.
+
+import { COACHING_FACILITIES, COACHING_SIZE_BANDS, WORDS, isCoaching } from "./account-type";
 
 /** Boards. "State Board" stays for schools outside Gujarat and for older records. */
 export const BOARDS = ["CBSE", "GSEB", "ICSE", "IB", "Cambridge", "NIOS", "State Board", "Other"];
@@ -12,17 +15,12 @@ export const BOARD_LABELS: Record<string, string> = {
 
 export const MEDIUMS = ["English", "Gujarati", "Hindi", "Bilingual (English + Gujarati)", "Other"];
 
-export const FACILITIES = [
-  "Smart classrooms", "Computer lab", "Science labs", "Robotics / ATL lab", "Library", "Sports ground",
-  "Auditorium", "School transport", "Hostel", "Wi-Fi campus",
-];
+export const FACILITIES = WORDS.School.facilities;
+/** Every facility either type can record (used to validate saves and imports). */
+export const ALL_FACILITIES = [...new Set([...FACILITIES, ...COACHING_FACILITIES])];
 
 /** Suggested designations for the school's contact people (free text is still allowed). */
-export const CONTACT_ROLES = [
-  "Trustee / Owner", "Director", "Vice Principal", "Academic Coordinator", "Section Head",
-  "Subject Teacher", "Science Faculty", "Maths Faculty", "Computer / IT Faculty",
-  "Admin / Office", "Accounts", "Purchase",
-];
+export const CONTACT_ROLES = WORDS.School.contactRoles;
 
 // ---- Bands used in analytics ----
 export const SIZE_BANDS = [
@@ -35,15 +33,23 @@ export const SIZE_BANDS = [
 
 /** Student-count filter for a size band label (inverse of sizeBand). */
 export function sizeBandRange(label: string): { gte?: number; lte?: number } | null {
-  const i = SIZE_BANDS.findIndex((b) => b.label === label);
-  if (i < 0) return null;
-  const lower = i === 0 ? 1 : SIZE_BANDS[i - 1].max + 1;
-  return SIZE_BANDS[i].max === Infinity ? { gte: lower } : { gte: lower, lte: SIZE_BANDS[i].max };
+  for (const bands of [SIZE_BANDS, COACHING_SIZE_BANDS]) {
+    const i = bands.findIndex((b) => b.label === label);
+    if (i < 0) continue;
+    const lower = i === 0 ? 1 : bands[i - 1].max + 1;
+    return bands[i].max === Infinity ? { gte: lower } : { gte: lower, lte: bands[i].max };
+  }
+  return null;
 }
 
-export function sizeBand(students: number | null | undefined): string {
+export function sizeBand(students: number | null | undefined, accountType?: string | null): string {
   if (students == null || students <= 0) return "Not set";
-  return SIZE_BANDS.find((b) => students <= b.max)!.label;
+  return sizeBandsFor(accountType).find((b) => students <= b.max)!.label;
+}
+
+/** Coaching institutes are much smaller than schools, so they get their own size bands. */
+export function sizeBandsFor(accountType?: string | null) {
+  return isCoaching(accountType) ? COACHING_SIZE_BANDS : SIZE_BANDS;
 }
 
 /** Annual tuition fee per student, in rupees. */
@@ -82,6 +88,7 @@ export type ProfileFields = {
   principalName?: string | null; principalPhone?: string | null;
   coordinatorName?: string | null; coordinatorPhone?: string | null;
   managementName?: string | null; contactsCount?: number;
+  accountType?: string | null; exams?: string | null; deliveryMode?: string | null;
 };
 
 /** The fields a salesperson is expected to fill in, with weights that add up to 100. */
@@ -101,10 +108,28 @@ export const PROFILE_CHECKS: { key: string; label: string; weight: number; ok: (
   { key: "coordinator", label: "Coordinator or faculty contact", weight: 14, ok: (p) => !!((p.coordinatorName && p.coordinatorPhone) || (p.contactsCount ?? 0) > 0) },
 ];
 
+/** Coaching institutes: no board, NEP stages or affiliation; exams and delivery mode instead. */
+export const COACHING_PROFILE_CHECKS: typeof PROFILE_CHECKS = [
+  { key: "type", label: "Institute type", weight: 6, ok: (p) => !!p.schoolType },
+  { key: "phone", label: "Institute phone or email", weight: 6, ok: (p) => !!(p.phone || p.email) },
+  { key: "address", label: "Address and PIN", weight: 6, ok: (p) => !!(p.address && p.pinCode) },
+  { key: "location", label: "Google location", weight: 10, ok: (p) => (p.latitude != null && p.longitude != null) || !!p.mapsUrl },
+  { key: "students", label: "Students enrolled", weight: 12, ok: (p) => !!p.studentCount },
+  { key: "exams", label: "Courses / exams offered", weight: 12, ok: (p) => !!p.exams },
+  { key: "fee", label: "Fee range", weight: 10, ok: (p) => !!(p.feeMin || p.feeMax) },
+  { key: "mode", label: "Teaching mode", weight: 4, ok: (p) => !!p.deliveryMode },
+  { key: "medium", label: "Medium of instruction", weight: 4, ok: (p) => !!p.mediumOfInstruction },
+  { key: "management", label: "Brand / company", weight: 2, ok: (p) => !!p.managementName },
+  { key: "principal", label: "Owner / Director name and phone", weight: 14, ok: (p) => !!(p.principalName && p.principalPhone) },
+  { key: "coordinator", label: "Centre head or faculty contact", weight: 14, ok: (p) => !!((p.coordinatorName && p.coordinatorPhone) || (p.contactsCount ?? 0) > 0) },
+];
+
+export const profileChecksFor = (accountType?: string | null) => (isCoaching(accountType) ? COACHING_PROFILE_CHECKS : PROFILE_CHECKS);
+
 export function profileCompleteness(p: ProfileFields): { score: number; missing: string[] } {
   let score = 0;
   const missing: string[] = [];
-  for (const c of PROFILE_CHECKS) {
+  for (const c of profileChecksFor(p.accountType)) {
     if (c.ok(p)) score += c.weight;
     else missing.push(c.label);
   }

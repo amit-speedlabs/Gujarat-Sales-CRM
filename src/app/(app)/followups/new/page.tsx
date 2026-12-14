@@ -22,9 +22,9 @@ export default async function NewTaskPage({ searchParams }: { searchParams: Prom
       <div className="card max-w-2xl p-5">
         <ActionForm action={addFollowUp} submitLabel="Create task" successMessage="Task created. Add another or go back to the list." className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className="label">School *</label>
+            <label className="label">School / institute *</label>
             <SearchSelect name="prospectId" defaultValue={prospect ?? ""} className="input" required>
-              <option value="" disabled>Select school…</option>
+              <option value="" disabled>Select school or institute…</option>
               {schools.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </SearchSelect>
           </div>

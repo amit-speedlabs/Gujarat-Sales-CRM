@@ -19,7 +19,7 @@ export default async function PipelinePage() {
   ]);
   return (
     <>
-      <PageHeader title="Sales Pipeline" subtitle="Schools by stage. Open a school to change its status." />
+      <PageHeader title="Sales Pipeline" subtitle="Schools and coaching institutes by stage. Open one to change its status." />
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto sm:snap-none px-4 pb-4 sm:mx-0 sm:px-0">
         {stages.map((s) => {
           const items = prospects.filter((p) => p.stageId === s.id);

@@ -2,9 +2,10 @@
 // so the CSV exported from this CRM can be edited and re-imported.
 
 export const IMPORT_FIELDS = {
-  schoolName: ["schoolname", "school", "name", "nameofschool"],
+  schoolName: ["schoolname", "school", "name", "nameofschool", "institutename", "institute", "coachingname", "schoolinstitutename", "schoolorinstitutename"],
+  accountType: ["accounttype", "account", "schoolorcoaching", "schoolcoaching", "segment"],
   category: ["category", "board", "schoolcategory"],
-  schoolType: ["type", "schooltype"],
+  schoolType: ["type", "schooltype", "institutetype"],
   phone: ["phone", "schoolphone", "phonenumber", "mobile", "contactnumber"],
   email: ["email", "schoolemail"],
   website: ["website", "url"],
@@ -40,6 +41,8 @@ export const IMPORT_FIELDS = {
   programmes: ["programmes", "programs", "interestedprogrammes", "products"],
   estimatedPotential: ["estimatedpotential", "potential", "businesspotential"],
   remarks: ["remarks", "notes", "comments"],
+  exams: ["exams", "courses", "coursesexams", "examsoffered", "coursesoffered", "examscourses"],
+  deliveryMode: ["deliverymode", "teachingmode", "mode", "modeofteaching"],
 } as const;
 
 export type ImportField = keyof typeof IMPORT_FIELDS;
@@ -60,9 +63,9 @@ export function mapHeaders(headers: string[]): { map: Partial<Record<ImportField
 }
 
 export const TEMPLATE_HEADERS = [
-  "School Name", "Category", "Type", "Phone", "Email", "Website", "Address", "PIN", "State", "District", "City", "Area",
+  "School Name", "Account Type", "Category", "Type", "Phone", "Email", "Website", "Address", "PIN", "State", "District", "City", "Area",
   "Students", "Branches", "NEP Stages", "Affiliation No", "Management", "Principal", "Principal Phone", "Principal Email",
   "Coordinator", "Coordinator Phone", "Coordinator Email", "Medium", "Established", "Teachers", "Fee Min", "Fee Max",
   "Google Maps Link", "Lead Source", "Channel", "Assigned To Email", "Priority",
-  "Programmes", "Estimated Potential", "Remarks",
+  "Programmes", "Estimated Potential", "Remarks", "Exams", "Teaching Mode",
 ];

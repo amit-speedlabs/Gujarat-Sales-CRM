@@ -4,9 +4,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "School Sales CRM",
+    name: "STEMLearn Sales CRM",
     short_name: "Sales CRM",
-    description: "STEMLearn.AI school sales CRM for the Gujarat field team",
+    description: "STEMLearn.AI school and coaching sales CRM for the Gujarat field team",
     start_url: "/",
     scope: "/",
     display: "standalone",

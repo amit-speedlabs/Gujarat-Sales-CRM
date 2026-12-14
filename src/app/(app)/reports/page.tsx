@@ -15,7 +15,9 @@ import { BarList, ColumnChart, Funnel, Kpi, SplitBar } from "@/components/Charts
 import { OverviewTab } from "@/components/reports/Overview";
 import { SegmentsTab } from "@/components/reports/Segments";
 import { QualityTab } from "@/components/reports/Quality";
-import { compactINR, type ReportContext } from "@/components/reports/context";
+import { compactINR, scopes, type ReportContext } from "@/components/reports/context";
+import { TypeTabs } from "@/components/ui";
+import { ACCOUNT_TYPE_PLURALS, typeParam } from "@/lib/account-type";
 import { bucketByMonth, dealStats, followUpDiscipline, funnelReach, lastMonths, pct, stageDurations } from "@/lib/analytics";
 
 type Row = { label: string; total: number; won: number; potential: number };
@@ -72,19 +74,22 @@ const tally = (vals: (string | null)[]) => {
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 };
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string; from?: string; to?: string }> }) {
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string; from?: string; to?: string; type?: string }> }) {
   await requirePermission("reports.view");
   const params = await searchParams;
   const tab = params.tab ?? "overview";
   const range = resolveRange(params, "month");
   const { user, scopeUser, teamIds } = await getScope();
-  const dl = (entity: string) => `/api/export/${entity}?from=${range.from}&to=${range.to}`;
+  const accountType = typeParam(params.type);
+  const dl = (entity: string) => `/api/export/${entity}?from=${range.from}&to=${range.to}${accountType ? `&type=${accountType}` : ""}`;
   const canExport = can(user.role, "data.export");
   const tabs = [
-    ["overview", "Overview"], ["activity", "Team activity"], ["pipeline", "Funnel & conversion"], ["segments", "School segments"],
+    ["overview", "Overview"], ["activity", "Team activity"], ["pipeline", "Funnel & conversion"], ["segments", "Segments"],
     ["opportunities", "Opportunities & revenue"], ["visits", "Visits, meetings & follow-ups"], ["quality", "Data quality"],
   ];
-  const ctx: ReportContext = { scopeUser, teamIds, range, canExport, dl };
+  const ctx: ReportContext = { scopeUser, teamIds, range, canExport, dl, accountType };
+  const sc = scopes(ctx);
+  const noun = accountType ? ACCOUNT_TYPE_PLURALS[accountType].toLowerCase() : "schools and institutes";
 
   let body: React.ReactNode = null;
   if (tab === "overview") body = <OverviewTab ctx={ctx} />;
@@ -100,9 +105,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   if (tab === "pipeline") {
     const prospects = await prisma.prospect.findMany({
-      where: { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] },
+      where: sc.prospects,
       select: {
-        id: true, schoolName: true, stageId: true, stageChangedAt: true,
+        id: true, schoolName: true, accountType: true, stageId: true, stageChangedAt: true,
         state: true, city: true, district: true, createdAt: true, estimatedPotential: true, stage: { select: { name: true, isWon: true, isClosed: true, order: true } },
         assignedTo: { select: { name: true } }, leadSource: { select: { name: true } }, channel: { select: { name: true } },
         programmes: { select: { programme: { select: { name: true } } } },
@@ -112,7 +117,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const g = (k: (p: (typeof prospects)[number]) => string[]) => group(prospects, k, (p) => p.stage.isWon, (p) => p.estimatedPotential ?? 0);
     const [stages, history] = await Promise.all([
       prisma.salesStage.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
-      prisma.statusHistory.findMany({ where: { prospect: { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] } }, select: { prospectId: true, fromStageId: true, toStageId: true, createdAt: true } }),
+      prisma.statusHistory.findMany({ where: { prospect: sc.prospects }, select: { prospectId: true, fromStageId: true, toStageId: true, createdAt: true } }),
     ]);
     const funnelStages = stages.filter((s) => !["Lost", "Not Interested", "On Hold"].includes(s.name));
     const reach = funnelReach(history, prospects, funnelStages);
@@ -122,27 +127,27 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       .sort((a, b) => a.stageChangedAt.getTime() - b.stageChangedAt.getTime());
     body = (
       <>
-        <p className="mb-4 text-sm text-slate-600">{prospects.length} schools in scope (current snapshot). {created} added between {range.from} and {range.to}.
-          {canExport && <> <a href={dl("prospects")} className="font-medium text-brand-600">Download schools CSV</a></>}</p>
+        <p className="mb-4 text-sm text-slate-600">{prospects.length} {noun} in scope (current snapshot). {created} added between {range.from} and {range.to}.
+          {canExport && <> <a href={dl("prospects")} className="font-medium text-brand-600">Download CSV</a></>}</p>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <div className="xl:col-span-2">
-            <Section title="Conversion funnel (furthest stage each school has reached)">
+            <Section title="Conversion funnel (furthest stage each one has reached)">
               <Funnel rows={funnelStages.map((s, i) => ({ label: s.name, reached: reach[i].reached, ofTotal: reach[i].ofTotal, fromPrev: reach[i].fromPrev, avgDays: s.isWon ? null : durations.get(s.id)?.avgDays ?? null }))} />
-              <p className="mt-2 text-xs text-slate-500">Step conversion below 50% is highlighted. Average days counts completed stays only. Schools now Lost or On Hold still count for the stages they reached.</p>
+              <p className="mt-2 text-xs text-slate-500">Step conversion below 50% is highlighted. Average days counts completed stays only. Records now Lost or On Hold still count for the stages they reached.</p>
             </Section>
           </div>
-          <Section title="Where schools ended up">
+          <Section title="Where they ended up">
             <SplitBar parts={[
               { label: "Won", value: outcomes[0].c, className: "bg-emerald-500" },
               { label: "Lost", value: outcomes[1].c, className: "bg-rose-400" },
               { label: "Not interested", value: outcomes[2].c, className: "bg-slate-400" },
               { label: "On hold", value: outcomes[3].c, className: "bg-amber-400" },
             ]} />
-            <p className="mt-3 text-xs text-slate-500">{prospects.length - outcomes.reduce((a, o) => a + o.c, 0)} schools are still in progress.</p>
+            <p className="mt-3 text-xs text-slate-500">{prospects.length - outcomes.reduce((a, o) => a + o.c, 0)} {noun} are still in progress.</p>
           </Section>
           <Section title={`Stuck for 30+ days in the same stage (${stuck.length})`}>
             <ul className="divide-y divide-slate-100">
-              {stuck.length === 0 && <li className="py-6 text-center text-sm text-slate-400">No stuck schools</li>}
+              {stuck.length === 0 && <li className="py-6 text-center text-sm text-slate-400">Nothing stuck</li>}
               {stuck.slice(0, 8).map((p) => (
                 <li key={p.id} className="flex justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0"><Link href={`/prospects/${p.id}`} className="font-medium hover:text-brand-600">{p.schoolName}</Link><div className="truncate text-xs text-slate-500">{p.stage.name} · {p.assignedTo?.name ?? "Unassigned"}</div></div>
@@ -151,6 +156,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               ))}
             </ul>
           </Section>
+          {!accountType && <Section title="By type"><GroupTable first="Type" rows={g((p) => [ACCOUNT_TYPE_PLURALS[p.accountType] ?? p.accountType])} /></Section>}
           <Section title="By salesperson"><GroupTable first="Salesperson" rows={g((p) => [p.assignedTo?.name ?? "Unassigned"])} /></Section>
           <Section title="By state"><GroupTable first="State" rows={g((p) => [p.state ?? "Not set"])} /></Section>
           <Section title="By district"><GroupTable first="District" rows={g((p) => [p.district ?? "Not set"])} /></Section>
@@ -165,8 +171,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   if (tab === "opportunities") {
     const opps = await prisma.opportunity.findMany({
-      where: { AND: [activityScopeWhere(scopeUser, teamIds, "ownerId"), { OR: [{ createdAt: { gte: range.start, lte: range.end } }, { closedAt: { gte: range.start, lte: range.end } }, { stage: { notIn: ["Won", "Lost"] } }] }] },
-      include: { owner: { select: { name: true } }, prospect: { select: { state: true, category: true } }, lines: { include: { programme: { select: { name: true } } } } },
+      where: { AND: [sc.opps, { OR: [{ createdAt: { gte: range.start, lte: range.end } }, { closedAt: { gte: range.start, lte: range.end } }, { stage: { notIn: ["Won", "Lost"] } }] }] },
+      include: { owner: { select: { name: true } }, prospect: { select: { state: true, category: true, accountType: true } }, lines: { include: { programme: { select: { name: true } } } } },
     });
     const wonIn = opps.filter((o) => o.stage === "Won" && o.closedAt && o.closedAt >= range.start && o.closedAt <= range.end);
     const lostIn = opps.filter((o) => o.stage === "Lost" && o.closedAt && o.closedAt >= range.start && o.closedAt <= range.end);
@@ -192,7 +198,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Section title="By owner"><GroupTable first="Owner" valueLabel="Value" rows={group(opps, (o) => [o.owner.name], (o) => o.stage === "Won", (o) => o.amount)} /></Section>
           <Section title="By state"><GroupTable first="State" valueLabel="Value" rows={group(opps, (o) => [o.prospect.state ?? "Not set"], (o) => o.stage === "Won", (o) => o.amount)} /></Section>
           <Section title="Lost reasons (period)"><CountTable first="Reason" rows={tally(lostIn.map((o) => o.lostReason))} /></Section>
-          <Section title="By board"><GroupTable first="Board" valueLabel="Value" rows={group(opps, (o) => [o.prospect.category ?? "Not set"], (o) => o.stage === "Won", (o) => o.amount)} /></Section>
+          {!accountType && <Section title="By type"><GroupTable first="Type" valueLabel="Value" rows={group(opps, (o) => [ACCOUNT_TYPE_PLURALS[o.prospect.accountType] ?? o.prospect.accountType], (o) => o.stage === "Won", (o) => o.amount)} /></Section>}
+          {accountType !== "Coaching" && <Section title="By board (schools)"><GroupTable first="Board" valueLabel="Value" rows={group(opps.filter((o) => o.prospect.accountType !== "Coaching"), (o) => [o.prospect.category ?? "Not set"], (o) => o.stage === "Won", (o) => o.amount)} /></Section>}
         </div>
       </>
     );
@@ -201,12 +208,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (tab === "visits") {
     const months = lastMonths(6);
     const trendStart = new Date(`${months[0]}-01T00:00:00+05:30`);
-    const actScope = activityScopeWhere(scopeUser, teamIds, "ownerId");
+    const actScope = sc.meetings;
     const [visits, trendVisits, meetings, tasks] = await Promise.all([
       prisma.meeting.findMany({ where: { AND: [actScope, { kind: KIND_VISIT, status: "Completed", scheduledAt: { gte: range.start, lte: range.end } }] }, select: { meetingType: true, outcome: true, checkInLat: true, prospectId: true, owner: { select: { name: true } }, prospect: { select: { city: true, district: true } } } }),
       prisma.meeting.findMany({ where: { AND: [actScope, { kind: KIND_VISIT, status: "Completed", scheduledAt: { gte: trendStart } }] }, select: { scheduledAt: true } }),
       prisma.meeting.findMany({ where: { AND: [actScope, { kind: KIND_MEETING, scheduledAt: { gte: range.start, lte: range.end } }] }, select: { meetingType: true, status: true, outcome: true, mode: true } }),
-      prisma.followUp.findMany({ where: { AND: [activityScopeWhere(scopeUser, teamIds, "assignedToId"), { dueAt: { gte: range.start, lte: range.end } }] }, select: { status: true, dueAt: true, completedAt: true, assignedTo: { select: { name: true } } } }),
+      prisma.followUp.findMany({ where: { AND: [sc.tasks, { dueAt: { gte: range.start, lte: range.end } }] }, select: { status: true, dueAt: true, completedAt: true, assignedTo: { select: { name: true } } } }),
     ]);
     const gps = visits.filter((v) => v.checkInLat != null).length;
     const fu = followUpDiscipline(tasks);
@@ -215,7 +222,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const visitsByUser = tally(visits.map((v) => v.owner.name));
     body = (
       <>
-        <p className="mb-4 text-sm text-slate-600">{visits.length} visits ({gps} GPS-verified) to {new Set(visits.map((v) => v.prospectId)).size} schools, {meetings.length} meetings and {tasks.length} follow-ups due between {range.from} and {range.to}.
+        <p className="mb-4 text-sm text-slate-600">{visits.length} visits ({gps} GPS-verified) to {new Set(visits.map((v) => v.prospectId)).size} {noun}, {meetings.length} meetings and {tasks.length} follow-ups due between {range.from} and {range.to}.
           {canExport && <> <a href={dl("visits")} className="font-medium text-brand-600">Visits &amp; meetings CSV</a> · <a href={dl("followups")} className="font-medium text-brand-600">Follow-ups CSV</a></>}</p>
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Visits" value={visits.length} hint={`${pct(gps, visits.length) ?? 0}% GPS-verified`} />
@@ -257,9 +264,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Reports & Analytics" actions={canExport && <Link href="/import-export" className="btn-secondary"><Icon name="download" /> All exports</Link>} />
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm sm:inline-flex sm:overflow-x-auto">
-        {tabs.map(([k, label]) => <Link key={k} href={`?tab=${k}&from=${range.from}&to=${range.to}`} className={`tap justify-center rounded-md px-3 py-1.5 text-center leading-tight sm:whitespace-nowrap ${tab === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
+        {tabs.map(([k, label]) => <Link key={k} href={`?tab=${k}&from=${range.from}&to=${range.to}${accountType ? `&type=${accountType}` : ""}`} className={`tap justify-center rounded-md px-3 py-1.5 text-center leading-tight sm:whitespace-nowrap ${tab === k ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>)}
       </div>
-      <RangeFilter basePath="/reports" from={range.from} to={range.to} extra={{ tab }} />
+      <TypeTabs className="mb-3" current={accountType} href={(t) => `?tab=${tab}&from=${range.from}&to=${range.to}${t ? `&type=${t}` : ""}`} />
+      {tab === "activity" && accountType && <p className="mb-3 text-xs text-slate-500">Team activity counts every visit and meeting; the School / Coaching switch applies to the other tabs.</p>}
+      <RangeFilter basePath="/reports" from={range.from} to={range.to} extra={{ tab, type: accountType }} />
       {body}
     </>
   );

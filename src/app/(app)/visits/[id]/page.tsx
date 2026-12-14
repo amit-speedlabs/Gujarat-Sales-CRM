@@ -51,7 +51,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
         subtitle={`${activityLabel(a)} · ${a.title !== a.meetingType ? `${a.title} · ` : ""}${a.meetingType} · ${formatDateTime(a.scheduledAt)} · ${a.owner.name}`}
         actions={<>
           {a.ownerId === user.id && a.checkInAt && !a.checkOutAt && <CheckOutButton activityId={a.id} />}
-          <Link href={`/prospects/${a.prospectId}`} className="btn-secondary">Open school</Link>
+          <Link href={`/prospects/${a.prospectId}`} className="btn-secondary">Open record</Link>
         </>} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -100,7 +100,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
             <Section title="Record the outcome">
               <ActionForm action={completeActivity} submitLabel="Mark done" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input type="hidden" name="id" value={a.id} />
-                {inPerson && <div className="sm:col-span-2"><GpsCheckIn hint="At the school? Check in to record your location." /></div>}
+                {inPerson && <div className="sm:col-span-2"><GpsCheckIn hint="On site? Check in to record your location." /></div>}
                 <div className="sm:col-span-2">
                   <label className="label">Outcome *</label>
                   <SearchSelect name="outcome" className="input" defaultValue="" required>
@@ -133,8 +133,8 @@ export default async function ActivityPage({ params, searchParams }: { params: P
               <dl className="space-y-3">
                 <Field label="Check-in" value={a.checkInAt ? <>{formatDateTime(a.checkInAt)}{inMap && <> · <a className="text-brand-600 hover:underline" href={inMap} target="_blank" rel="noreferrer">map</a></>}{a.checkInAcc != null && <span className="text-xs text-slate-500"> (±{Math.round(a.checkInAcc)} m)</span>}</> : <span className="text-amber-700">No GPS check-in</span>} />
                 <Field label="Check-out" value={a.checkOutAt && <>{formatDateTime(a.checkOutAt)}{outMap && <> · <a className="text-brand-600 hover:underline" href={outMap} target="_blank" rel="noreferrer">map</a></>}</>} />
-                <Field label="Time at school" value={minutesAtSchool != null && `${minutesAtSchool} min`} />
-                <Field label="School address" value={[a.prospect.address, a.prospect.area, a.prospect.city].filter(Boolean).join(", ")} />
+                <Field label="Time on site" value={minutesAtSchool != null && `${minutesAtSchool} min`} />
+                <Field label="Address" value={[a.prospect.address, a.prospect.area, a.prospect.city].filter(Boolean).join(", ")} />
               </dl>
             </Section>
           )}

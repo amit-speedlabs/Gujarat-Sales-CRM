@@ -82,9 +82,9 @@ export async function saveOpportunity(_prev: State | undefined, fd: FormData): P
   }
 
   const prospectId = str(fd.get("prospectId"));
-  if (!prospectId) return { error: "Choose a school." };
+  if (!prospectId) return { error: "Choose a school or institute." };
   const ctx = await getEditableProspect(prospectId);
-  if (!ctx) return { error: "You cannot create opportunities for this school." };
+  if (!ctx) return { error: "You cannot create opportunities for this school or institute." };
   let ownerId = str(fd.get("ownerId")) ?? ctx.prospect.assignedToId ?? ctx.user.id;
   if (ownerId !== ctx.user.id && !(can(ctx.user.role, "prospects.assign") && ctx.teamIds.includes(ownerId)) && ownerId !== ctx.prospect.assignedToId) ownerId = ctx.user.id;
 
