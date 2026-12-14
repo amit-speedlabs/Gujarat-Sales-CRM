@@ -27,7 +27,7 @@ export function AppShell({
           <Image src="/brand/stemlearn-mark.png" alt="STEMLearn.AI" width={28} height={28} priority />
         </div>
         <div>
-          <div className="text-sm font-semibold text-white">School Sales CRM</div>
+          <div className="text-sm font-semibold text-white">Sales CRM</div>
           <div className="text-[11px] text-slate-400">STEMLearn.AI</div>
         </div>
       </div>
@@ -79,7 +79,7 @@ export function AppShell({
               <Icon name="menu" className="h-5 w-5" />
             </button>
             <Image src="/brand/stemlearn-mark.png" alt="STEMLearn.AI" width={24} height={24} />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{current?.label ?? "School Sales CRM"}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{current?.label ?? "Sales CRM"}</span>
             {canLogVisit && (
               <Link href="/visits/new" className="btn-primary min-h-[40px] px-3 text-xs" aria-label="Log a visit">
                 <Icon name="plus" className="h-4 w-4" /> Visit
@@ -112,5 +112,5 @@ export function AppShell({
 }
 
 const SHORT: Partial<Record<string, string>> = {
-  dashboard: "Home", prospects: "Prospects", schools: "Schools", visits: "Visits", followups: "Tasks", opportunities: "Deals", pipeline: "Pipeline",
+  dashboard: "Home", prospects: "Prospects", schools: "Institutes", visits: "Visits", followups: "Tasks", opportunities: "Deals", pipeline: "Pipeline",
 };

@@ -65,7 +65,7 @@ export default async function MergePage({
           </Section>
           <Section title="Find a record">
             <form className="mb-3 flex gap-2">
-              <input name="q" defaultValue={q} placeholder="CRM ID or school name" className="input" />
+              <input name="q" defaultValue={q} placeholder="CRM ID or name" className="input" />
               <button className="btn-secondary">Search</button>
             </form>
             <ul className="divide-y divide-slate-100">

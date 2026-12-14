@@ -8,7 +8,7 @@ import { can } from "@/lib/roles";
 import { resolveRange } from "@/lib/format";
 
 const EXPORTS: [string, string, string, boolean][] = [
-  ["prospects", "Schools / prospects", "Every school you can see, with all profile fields", false],
+  ["prospects", "Schools & coaching institutes", "Every school and institute you can see, with all profile fields and their type", false],
   ["opportunities", "Opportunities", "All deals with programme-wise values and approval status", false],
   ["visits", "Visits & meetings", "Field visits and meetings: GPS check-in, outcome, minutes, next steps and reviews", true],
   ["followups", "Follow-ups & tasks", "Tasks due in the period and their status", true],
@@ -38,11 +38,12 @@ export default async function ImportExportPage({ searchParams }: { searchParams:
           </Section>
         )}
         {can(user.role, "data.import") && (
-          <Section title="Import schools from CSV" actions={<a href="/api/import/template" className="text-xs font-medium text-brand-600">Download template</a>}>
+          <Section title="Import schools & coaching institutes from CSV" actions={<a href="/api/import/template" className="text-xs font-medium text-brand-600">Download template</a>}>
             <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-600">
-              <li>Use the template, or a schools export from this CRM. Only “School Name” is required.</li>
+              <li>Use the template, or an export from this CRM. Only “School Name” (the school or institute name) is required.</li>
+              <li>“Account Type” is School or Coaching. Blank means School, unless the row lists Exams. For coaching, list exams in “Exams” separated by “;” (JEE, NEET, GUJCET, Foundation, Boards, Olympiad, CUET, Commerce, Govt Exams, Other).</li>
               <li>Lead source, channel and programmes must match names in Settings. Separate programmes with “;”.</li>
-              <li>“Assigned To Email” must be an active user; otherwise schools are assigned to you.</li>
+              <li>“Assigned To Email” must be an active user; otherwise rows are assigned to you.</li>
               <li>Check the file first. Nothing is saved until you press Import.</li>
             </ol>
             <ImportForm />

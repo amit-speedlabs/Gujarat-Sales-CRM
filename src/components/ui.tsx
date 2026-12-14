@@ -21,6 +21,26 @@ export function PriorityBadge({ priority }: { priority: string }) {
   return <span className={`badge ${PRIORITY_COLORS[priority] ?? STAGE_COLORS.slate}`}>{priority}</span>;
 }
 
+/** All / Schools / Coaching switch. `href(type)` builds the link; type undefined = all. */
+export function TypeTabs({ current, href, className = "" }: { current?: string; href: (type?: string) => string; className?: string }) {
+  const tabs: [string, string | undefined][] = [["All", undefined], ["Schools", "School"], ["Coaching", "Coaching"]];
+  return (
+    <div className={`inline-flex rounded-lg bg-slate-100 p-1 text-sm ${className}`} aria-label="School or coaching">
+      {tabs.map(([label, t]) => (
+        <Link key={label} href={href(t)} aria-current={current === t ? "page" : undefined}
+          className={`tap rounded-md px-3 py-1.5 ${current === t ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{label}</Link>
+      ))}
+    </div>
+  );
+}
+
+/** School / Coaching marker. Schools are the default, so the badge is quieter for them. */
+export function TypeBadge({ type }: { type: string }) {
+  return type === "Coaching"
+    ? <span className="badge bg-teal-50 text-teal-700 ring-teal-200">Coaching</span>
+    : <span className="badge bg-slate-50 text-slate-600 ring-slate-200">School</span>;
+}
+
 export function StatCard({ label, value, hint, href }: { label: string; value: React.ReactNode; hint?: string; href?: string }) {
   const body = (
     <div className="card p-4 transition hover:border-brand-200">

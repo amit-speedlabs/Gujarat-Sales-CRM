@@ -3,9 +3,9 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "School Sales CRM",
-  description: "B2B school sales CRM",
-  applicationName: "School Sales CRM",
+  title: "Sales CRM",
+  description: "B2B school and coaching institute sales CRM",
+  applicationName: "Sales CRM",
   appleWebApp: { capable: true, title: "Sales CRM", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };

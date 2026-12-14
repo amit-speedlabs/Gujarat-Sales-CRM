@@ -3,6 +3,7 @@ import { Icon } from "./Icon";
 import { BOARD_LABELS, formatFeeRange, mapsEmbedSrc, mapsSearchLink, profileCompleteness, whatsappLink, type ProfileFields } from "@/lib/school-profile";
 import { formatStages } from "@/lib/nep-stages";
 import { mapsLink } from "@/lib/format";
+import { formatExams, isCoaching } from "@/lib/account-type";
 
 type Person = { name: string; role: string; department?: string | null; phone?: string | null; email?: string | null; decisionMaker?: boolean };
 
@@ -35,20 +36,27 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function KeyFacts({ p }: {
-  p: { category: string | null; studentCount: number | null; teacherCount: number | null; feeMin: number | null; feeMax: number | null;
-    mediumOfInstruction: string | null; establishedYear: number | null; grades: string; branchCount: number | null; schoolType: string | null };
+  p: { accountType: string; category: string | null; studentCount: number | null; teacherCount: number | null; feeMin: number | null; feeMax: number | null;
+    mediumOfInstruction: string | null; establishedYear: number | null; grades: string; branchCount: number | null; schoolType: string | null;
+    exams: string; deliveryMode: string | null };
 }) {
   const ratio = p.studentCount && p.teacherCount ? Math.round(p.studentCount / p.teacherCount) : null;
+  const coaching = isCoaching(p.accountType);
+  const branches = p.branchCount ? `${p.branchCount} ${coaching ? "centre" : "branch"}${p.branchCount > 1 ? (coaching ? "s" : "es") : ""}` : null;
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Fact label="Board" value={p.category && (BOARD_LABELS[p.category] ?? p.category)} />
-      <Fact label="Students" value={p.studentCount?.toLocaleString("en-IN")} />
-      <Fact label="Teachers" value={p.teacherCount != null && <>{p.teacherCount.toLocaleString("en-IN")}{ratio && <span className="font-normal text-slate-500"> · 1:{ratio}</span>}</>} />
-      <Fact label="Annual fee" value={formatFeeRange(p.feeMin, p.feeMax)} />
+      {coaching
+        ? <Fact label="Courses / exams" value={formatExams(p.exams) || null} />
+        : <Fact label="Board" value={p.category && (BOARD_LABELS[p.category] ?? p.category)} />}
+      <Fact label={coaching ? "Students enrolled" : "Students"} value={p.studentCount?.toLocaleString("en-IN")} />
+      <Fact label={coaching ? "Faculty" : "Teachers"} value={p.teacherCount != null && <>{p.teacherCount.toLocaleString("en-IN")}{ratio && <span className="font-normal text-slate-500"> · 1:{ratio}</span>}</>} />
+      <Fact label={coaching ? "Course fee" : "Annual fee"} value={formatFeeRange(p.feeMin, p.feeMax)} />
       <Fact label="Medium" value={p.mediumOfInstruction} />
-      <Fact label="Grades" value={formatStages(p.grades) || null} />
+      {coaching
+        ? <Fact label="Teaching mode" value={p.deliveryMode} />
+        : <Fact label="Grades" value={formatStages(p.grades) || null} />}
       <Fact label="Established" value={p.establishedYear && <>{p.establishedYear}<span className="font-normal text-slate-500"> · {new Date().getFullYear() - p.establishedYear} yrs</span></>} />
-      <Fact label="Type / branches" value={[p.schoolType, p.branchCount ? `${p.branchCount} branch${p.branchCount > 1 ? "es" : ""}` : null].filter(Boolean).join(" · ")} />
+      <Fact label={coaching ? "Type / centres" : "Type / branches"} value={[p.schoolType, branches].filter(Boolean).join(" · ")} />
     </div>
   );
 }
@@ -80,8 +88,8 @@ export function LocationCard({ p }: {
   );
 }
 
-export function PeopleList({ people }: { people: Person[] }) {
-  if (!people.length) return <p className="text-sm text-slate-500">No principal, coordinator or faculty contacts yet.</p>;
+export function PeopleList({ people, empty = "No principal, coordinator or faculty contacts yet." }: { people: Person[]; empty?: string }) {
+  if (!people.length) return <p className="text-sm text-slate-500">{empty}</p>;
   return (
     <ul className="divide-y divide-slate-100">
       {people.map((c, i) => {

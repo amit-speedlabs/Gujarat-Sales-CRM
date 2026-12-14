@@ -90,6 +90,8 @@ model Counter {
 model Prospect {
   id                  String      @id @default(cuid())
   crmId               String      @unique
+  // "School" or "Coaching" (coaching institute), see src/lib/account-type.ts
+  accountType         String      @default("School")
   // Basic information
   schoolName          String
   nameKey             String // normalised name used for duplicate detection
@@ -129,6 +131,9 @@ model Prospect {
   feeMax              Int? // upper end
   facilities          String      @default("") // comma-separated, see FACILITIES
   currentPartners     String? // ed-tech / coaching partners already working with the school
+  // Coaching institutes only
+  exams               String      @default("") // comma-separated exam/course keys, see EXAMS
+  deliveryMode        String? // Offline (classroom), Online, Hybrid
   // Lead information
   leadSourceId        String?
   leadSource          LeadSource? @relation(fields: [leadSourceId], references: [id])
@@ -173,6 +178,7 @@ model Prospect {
   @@index([assignedToId])
   @@index([state])
   @@index([category])
+  @@index([accountType])
 }
 
 model ProspectProgramme {

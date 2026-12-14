@@ -82,12 +82,12 @@ export function ActivityForm({
         </div>
 
         <div>
-          <label className="label" htmlFor="prospectId">School <span className="text-rose-500">*</span></label>
+          <label className="label" htmlFor="prospectId">School / institute <span className="text-rose-500">*</span></label>
           <SearchSelect id="prospectId" name="prospectId" defaultValue={defaultProspectId ?? ""} className="input" required>
-            <option value="" disabled>Select school…</option>
+            <option value="" disabled>Select school or institute…</option>
             {schools.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </SearchSelect>
-          <p className="mt-1 text-xs text-slate-500">Not listed? <Link href="/prospects/new" className="text-brand-600 hover:underline">Add the school first</Link>.</p>
+          <p className="mt-1 text-xs text-slate-500">Not listed? <Link href="/prospects/new" className="text-brand-600 hover:underline">Add it first</Link>.</p>
         </div>
 
         {!later && inPerson && <GpsCheckIn />}
@@ -187,7 +187,7 @@ export function ActivityForm({
           <PhotoPicker name="photos" />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={changeStage} onChange={(e) => setChangeStage(e.target.checked)} className="accent-brand-600" />
-            Also update the school&apos;s sales status
+            Also update the sales status
           </label>
           {changeStage ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -201,7 +201,7 @@ export function ActivityForm({
             <p className="text-xs text-slate-500">
               {isVisit
                 ? "Without a manual change, a new prospect moves to Contact Attempted (or Connected if you met someone)."
-                : "Without a manual change, the school moves to Meeting Completed if it is not past that already."}
+                : "Without a manual change, the record moves to Meeting Completed if it is not past that already."}
             </p>
           )}
         </section>

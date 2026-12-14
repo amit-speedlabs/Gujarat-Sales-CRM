@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { activityLabel } from "@/lib/activity";
-import { Field, PageHeader, PriorityBadge, Section, StageBadge, Empty } from "@/components/ui";
+import { Field, PageHeader, PriorityBadge, Section, StageBadge, Empty, TypeBadge } from "@/components/ui";
 import { FollowUpForm, ReassignForm, StatusChangeForm } from "@/components/ProspectActions";
 import { AttachmentGallery, UploadForm } from "@/components/Attachments";
 import { Icon } from "@/components/Icon";
@@ -9,6 +9,7 @@ import { whatsappLink } from "@/lib/school-profile";
 import { can } from "@/lib/roles";
 import { formatDate, formatDateTime, formatINR, formatTime } from "@/lib/format";
 import { formatStages } from "@/lib/nep-stages";
+import { formatExams, wordsFor } from "@/lib/account-type";
 import { setFollowUpStatus } from "@/server/prospect-actions";
 import { getAssignableUsers, getMasterData, getProspectForView } from "@/server/queries";
 
@@ -20,9 +21,11 @@ export default async function ProspectDetailPage({
   const { prospect: p, user, scopeUser, teamIds, canEdit } = await getProspectForView(id);
   const [{ stages }, assignable] = await Promise.all([getMasterData(), getAssignableUsers(scopeUser, teamIds)]);
   const editable = canEdit && p.isActive;
+  const w = wordsFor(p.accountType);
+  const coaching = p.accountType === "Coaching";
   const people = [
-    ...(p.principalName ? [{ name: p.principalName, role: "Principal", phone: p.principalPhone, email: p.principalEmail, decisionMaker: true }] : []),
-    ...(p.coordinatorName ? [{ name: p.coordinatorName, role: "School coordinator", phone: p.coordinatorPhone, email: p.coordinatorEmail }] : []),
+    ...(p.principalName ? [{ name: p.principalName, role: w.head, phone: p.principalPhone, email: p.principalEmail, decisionMaker: true }] : []),
+    ...(p.coordinatorName ? [{ name: p.coordinatorName, role: w.coordinator, phone: p.coordinatorPhone, email: p.coordinatorEmail }] : []),
     ...p.contacts.map((c) => ({ name: c.name, role: c.designation ?? "Contact", department: c.department, phone: c.phone, email: c.email, decisionMaker: c.isDecisionMaker })),
   ];
 
@@ -47,7 +50,7 @@ export default async function ProspectDetailPage({
       )}
       <PageHeader
         title={p.schoolName}
-        subtitle={[p.crmId, p.category, p.studentCount ? `${p.studentCount.toLocaleString("en-IN")} students` : null, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+        subtitle={[p.crmId, coaching ? formatExams(p.exams, " / ") || null : p.category, p.studentCount ? `${p.studentCount.toLocaleString("en-IN")} students` : null, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
         actions={
           <>
             {editable && can(user.role, "prospects.merge") && (
@@ -59,6 +62,7 @@ export default async function ProspectDetailPage({
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
+        <TypeBadge type={p.accountType} />
         <StageBadge name={p.stage.name} color={p.stage.color} />
         <PriorityBadge priority={p.priority} />
         <span className="text-xs text-slate-500">Owner: {p.assignedTo?.name ?? "Unassigned"}{p.reportingManager ? ` · Manager: ${p.reportingManager.name}` : ""}</span>
@@ -73,15 +77,15 @@ export default async function ProspectDetailPage({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Section title="School profile">
+          <Section title={w.profile}>
             <KeyFacts p={p} />
             <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="School phone" value={p.phone && <a className="text-brand-600 hover:underline" href={`tel:${p.phone.replace(/\s/g, "")}`}>{p.phone}</a>} />
-              <Field label="School email" value={p.email && <a className="text-brand-600 hover:underline" href={`mailto:${p.email}`}>{p.email}</a>} />
+              <Field label={`${w.Noun} phone`} value={p.phone && <a className="text-brand-600 hover:underline" href={`tel:${p.phone.replace(/\s/g, "")}`}>{p.phone}</a>} />
+              <Field label={`${w.Noun} email`} value={p.email && <a className="text-brand-600 hover:underline" href={`mailto:${p.email}`}>{p.email}</a>} />
               <Field label="Website" value={p.website && <a className="text-brand-600 hover:underline" href={p.website} target="_blank" rel="noreferrer">{p.website}</a>} />
-              <Field label="Affiliation no." value={p.affiliationNo} />
-              <Field label="Management / trust" value={p.managementName} />
-              <Field label="Grades" value={formatStages(p.grades)} />
+              {!coaching && <Field label="Affiliation no." value={p.affiliationNo} />}
+              <Field label={coaching ? "Brand / company" : "Management / trust"} value={p.managementName} />
+              {coaching ? <Field label="Courses / exams" value={formatExams(p.exams)} /> : <Field label="Grades" value={formatStages(p.grades)} />}
               <Field label="Current partners" value={p.currentPartners} />
               <div className="sm:col-span-2">
                 <dt className="text-xs text-slate-500">Facilities</dt>
@@ -92,8 +96,8 @@ export default async function ProspectDetailPage({
             </dl>
           </Section>
 
-          <Section title={`Principal, coordinators & faculty (${people.length})`} actions={editable && <Link href={`/prospects/${p.id}/edit`} className="text-xs font-medium text-brand-600">Add or edit</Link>}>
-            <PeopleList people={people} />
+          <Section title={`${coaching ? "Director, centre heads" : "Principal, coordinators"} & faculty (${people.length})`} actions={editable && <Link href={`/prospects/${p.id}/edit`} className="text-xs font-medium text-brand-600">Add or edit</Link>}>
+            <PeopleList people={people} empty={coaching ? "No director, centre head or faculty contacts yet." : undefined} />
           </Section>
 
           <Section title="Lead information">

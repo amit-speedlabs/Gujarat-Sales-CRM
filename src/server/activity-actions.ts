@@ -89,9 +89,9 @@ async function afterOutcome(
 /** Log a visit or meeting: either done now (with outcome) or scheduled for later. */
 export async function createActivity(_prev: FormState | undefined, fd: FormData): Promise<FormState> {
   const prospectId = str(fd.get("prospectId"));
-  if (!prospectId) return { error: "Choose the school." };
+  if (!prospectId) return { error: "Choose the school or institute." };
   const ctx = await getEditableProspect(prospectId);
-  if (!ctx) return { error: "You cannot record visits or meetings for this school." };
+  if (!ctx) return { error: "You cannot record visits or meetings for this school or institute." };
 
   const kind = str(fd.get("kind")) ?? "";
   const mode = str(fd.get("mode")) ?? "In-person";

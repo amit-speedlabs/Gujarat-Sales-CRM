@@ -58,15 +58,15 @@ export function getManagerOptions() {
   return prisma.user.findMany({ where: { isActive: true }, select: { id: true, name: true, managerId: true }, orderBy: { name: "asc" } });
 }
 
-/** Active schools the user can work on, for pickers. */
+/** Active schools and coaching institutes the user can work on, for pickers. */
 export async function getSchoolOptions(scopeUser: ScopeUser, teamIds: string[]) {
   const { prospectScopeWhere } = await import("@/lib/scope");
   const rows = await prisma.prospect.findMany({
     where: { AND: [prospectScopeWhere(scopeUser, teamIds), { isActive: true }] },
-    select: { id: true, schoolName: true, city: true, crmId: true },
+    select: { id: true, schoolName: true, city: true, crmId: true, accountType: true },
     orderBy: { schoolName: "asc" },
   });
-  return rows.map((r) => ({ id: r.id, label: `${r.schoolName}${r.city ? ` (${r.city})` : ""} · ${r.crmId}` }));
+  return rows.map((r) => ({ id: r.id, label: `${r.schoolName}${r.city ? ` (${r.city})` : ""}${r.accountType === "Coaching" ? " · Coaching" : ""} · ${r.crmId}` }));
 }
 
 /** Load a prospect the current user may edit, or null. */

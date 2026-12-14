@@ -86,11 +86,11 @@ export function Funnel({ rows }: { rows: { label: string; reached: number; ofTot
     <div className="scroll-x overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
-          <tr><th className="th">Stage</th><th className="th w-1/3">Schools reached</th><th className="th text-right">Reached</th><th className="th text-right">Step conversion</th><th className="th text-right">Avg days in stage</th></tr>
+          <tr><th className="th">Stage</th><th className="th w-1/3">Reached</th><th className="th text-right">Reached</th><th className="th text-right">Step conversion</th><th className="th text-right">Avg days in stage</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
-            <tr key={r.label} title={`${r.label}: ${r.reached} schools (${r.ofTotal ?? 0}% of all)`}>
+            <tr key={r.label} title={`${r.label}: ${r.reached} records (${r.ofTotal ?? 0}% of all)`}>
               <td className="td whitespace-nowrap">{r.label}</td>
               <td className="td"><div className="h-2.5 rounded-full bg-slate-100"><div className="h-2.5 rounded-full bg-brand-500" style={{ width: `${r.ofTotal ?? 0}%` }} /></div></td>
               <td className="td text-right tabular-nums">{r.reached} <span className="text-xs text-slate-500">({r.ofTotal ?? 0}%)</span></td>

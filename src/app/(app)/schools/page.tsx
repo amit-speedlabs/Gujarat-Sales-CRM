@@ -18,8 +18,8 @@ export default async function AllSchoolsPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
-        title="All Schools"
-        subtitle={viewAll ? "Every school in the CRM" : "Schools in your team and region"}
+        title="All Institutes"
+        subtitle={viewAll ? "Every school and coaching institute in the CRM" : "Schools and coaching institutes in your team and region"}
         actions={can(user.role, "prospects.create") && <Link href="/prospects/new" className="btn-primary"><Icon name="plus" /> Add New Prospect</Link>}
       />
       <ProspectList baseWhere={prospectScopeWhere(scopeUser, teamIds)} params={await searchParams} basePath="/schools" showOwnerFilter owners={owners} />

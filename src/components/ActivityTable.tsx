@@ -20,7 +20,7 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
           </div>
           <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
             <MiniStat label="Visits" value={r.visits} />
-            <MiniStat label="Schools" value={r.schoolsVisited} />
+            <MiniStat label="Places" value={r.schoolsVisited} />
             <MiniStat label="Meetings" value={r.meetingsHeld} />
             <MiniStat label="Overdue" value={r.overdueTasks} warn={r.overdueTasks > 0} />
           </dl>
@@ -39,7 +39,7 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
       <table className="min-w-full text-sm">
         <thead>
           <tr>
-            <th className="th">Salesperson</th><th className="th text-right">Visits</th><th className="th text-right">Schools</th>
+            <th className="th">Salesperson</th><th className="th text-right">Visits</th><th className="th text-right">Places</th>
             <th className="th text-right">GPS %</th><th className="th text-right">Meetings</th><th className="th text-right">Tasks done</th>
             <th className="th text-right">Overdue</th><th className="th text-right">New prospects</th><th className="th text-right">Opps</th>
             <th className="th text-right">Open pipeline</th><th className="th text-right">Won</th>

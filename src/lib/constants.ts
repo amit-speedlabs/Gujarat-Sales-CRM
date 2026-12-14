@@ -1,8 +1,9 @@
 import { BOARDS } from "./school-profile";
+import { WORDS } from "./account-type";
 
 /** School boards ("category" in the PRD). */
 export const SCHOOL_CATEGORIES = BOARDS;
-export const SCHOOL_TYPES = ["Private", "Government", "Semi-Government", "Trust-managed", "Chain School"];
+export const SCHOOL_TYPES = WORDS.School.types;
 export const PRIORITIES = ["Hot", "Warm", "Cold"] as const;
 /** School levels offered (NEP 2020 stages). See src/lib/nep-stages.ts. */
 export { NEP_STAGE_KEYS as GRADES } from "./nep-stages";
@@ -78,7 +79,7 @@ export const MEETING_MODES = ["In-person", "Online", "Phone"];
 export const ACTIVITY_OUTCOMES = [
   "Positive - interested", "Positive - next step agreed", "Meeting scheduled", "Proposal requested",
   "Needs more information", "Decision pending", "Deal agreed", "Decision maker unavailable",
-  "Call back later", "Not interested", "School closed", "Rescheduled", "Other",
+  "Call back later", "Not interested", "School closed", "Institute closed", "Rescheduled", "Other",
 ];
 
 export const TASK_PRIORITIES = ["High", "Normal", "Low"];

@@ -90,7 +90,7 @@ export function reportText(r: DailyReport): string {
   out.push(`${plain(r.repName)}${r.repRole ? ` (${r.repRole})` : ""}`);
   out.push("");
   out.push(`🏫 Field visits: *${t.visits}*   🤝 Meetings: *${t.meetings}*`);
-  out.push(`🆕 New schools: *${r.newSchools.length}*   📸 Photos: *${t.photos}*`);
+  out.push(`🆕 New schools / institutes: *${r.newSchools.length}*   📸 Photos: *${t.photos}*`);
   if (r.tasksDone) out.push(`✅ Tasks completed: *${r.tasksDone}*`);
 
   out.push("");
@@ -112,7 +112,7 @@ export function reportText(r: DailyReport): string {
   }
   if (r.newSchools.length) {
     out.push("");
-    out.push(`*New schools added (${r.newSchools.length})*`);
+    out.push(`*New schools / institutes added (${r.newSchools.length})*`);
     for (const s of r.newSchools) out.push(`• ${plain(s.school)}${s.city ? `, ${plain(s.city)}` : ""}`);
   }
   if (r.stageMoves.length) {

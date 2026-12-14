@@ -77,7 +77,7 @@ function paint(ctx: Ctx, r: DailyReport, logo: HTMLImageElement | null, draw: bo
 
   // Stat tiles
   const t = reportTotals(r);
-  const tiles: [string, number][] = [["Field visits", t.visits], ["Meetings", t.meetings], ["New schools", r.newSchools.length], ["Photos", t.photos]];
+  const tiles: [string, number][] = [["Field visits", t.visits], ["Meetings", t.meetings], ["New added", r.newSchools.length], ["Photos", t.photos]];
   const gap = 20;
   const tw = (W - PAD * 2 - gap * 3) / 4;
   tiles.forEach(([label, n], i) => {
@@ -115,7 +115,7 @@ function paint(ctx: Ctx, r: DailyReport, logo: HTMLImageElement | null, draw: bo
     for (const m of r.missed) bullet(`${m.school} · ${m.kind}${m.status === "Cancelled" ? " (cancelled)" : ""}`, MUTED);
   }
   if (r.newSchools.length) {
-    heading(`New schools added (${r.newSchools.length})`);
+    heading(`New schools / institutes added (${r.newSchools.length})`);
     for (const s of r.newSchools) bullet(`${s.school}${s.city ? `, ${s.city}` : ""}`);
   }
   if (r.stageMoves.length) {

@@ -87,7 +87,7 @@ export type NavItem = { key: NavKey; label: string; href: string; icon: string }
 export const NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "Dashboard", href: "/", icon: "home" },
   { key: "prospects", label: "My Prospects", href: "/prospects", icon: "target" },
-  { key: "schools", label: "All Schools", href: "/schools", icon: "school" },
+  { key: "schools", label: "All Institutes", href: "/schools", icon: "school" },
   { key: "visits", label: "Visits & Meetings", href: "/visits", icon: "map" },
   { key: "daily-report", label: "Daily Report", href: "/daily-report", icon: "chat" },
   { key: "followups", label: "Follow-ups & Tasks", href: "/followups", icon: "check" },

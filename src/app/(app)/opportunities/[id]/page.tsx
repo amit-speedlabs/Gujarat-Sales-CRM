@@ -34,7 +34,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     <>
       <PageHeader title={o.name} subtitle={`${o.oppId} · ${o.prospect.schoolName} · ${o.owner.name}`}
         actions={<>
-          <Link href={`/prospects/${o.prospectId}`} className="btn-secondary">Open school</Link>
+          <Link href={`/prospects/${o.prospectId}`} className="btn-secondary">Open record</Link>
           {editable && !closed && <Link href={`/opportunities/${o.id}/edit`} className="btn-primary">Edit</Link>}
         </>} />
 
