@@ -12,6 +12,7 @@ import { STAGE_FOR } from "@/lib/constants";
 import {
   LOST_REASONS, OPP_STAGE_NAMES, approvalNeeded, lineAmount, stageNeedsApproval, stageProbability, totalAmount, type LineInput,
 } from "@/lib/opportunity";
+import { cleanCounts, totalStudents, validateWon, wonRowsFor } from "@/lib/won-details";
 import { advanceStage } from "./stage";
 import { getApprovalThreshold } from "./settings";
 import { nextOppId } from "./crm-id";
@@ -31,6 +32,16 @@ function parseLines(raw: FormDataEntryValue | null): LineInput[] | null {
   } catch {
     return null;
   }
+}
+
+/** Read the Won form fields (won_<key>, signedValue) for this account type. */
+function parseWon(fd: FormData, accountType: string) {
+  const raw: Record<string, unknown> = {};
+  for (const r of wonRowsFor(accountType)) raw[r.key] = fd.get(`won_${r.key}`);
+  const counts = cleanCounts(raw, accountType);
+  const v = Number(fd.get("signedValue"));
+  const value = Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+  return { counts, value, error: validateWon(counts, value) };
 }
 
 async function loadOpp(id: string) {
@@ -125,6 +136,14 @@ export async function updateOppStage(_prev: State | undefined, fd: FormData): Pr
     return { error: `Opportunities of ₹${threshold.toLocaleString("en-IN")} or more need manager approval before ${stage}.` };
   const lostReason = str(fd.get("lostReason"));
   if (stage === "Lost" && (!lostReason || !LOST_REASONS.includes(lostReason))) return { error: "Choose why it was lost." };
+  let won: ReturnType<typeof parseWon> | null = null;
+  if (stage === "Won") {
+    won = parseWon(fd, o.prospect.accountType);
+    if (won.error) return { error: won.error };
+    // A signed value above the approval limit still needs approval, even if the quote was below it.
+    if (approvalNeeded(won.value!, threshold) && o.approvalStatus !== "Approved")
+      return { error: `The signed value is ₹${threshold.toLocaleString("en-IN")} or more, so it needs manager approval first. Edit the deal value and ask for approval.` };
+  }
   const remarks = str(fd.get("remarks"));
   if (!remarks) return { error: "Add remarks for the stage change." };
 
@@ -132,13 +151,14 @@ export async function updateOppStage(_prev: State | undefined, fd: FormData): Pr
     await tx.opportunity.update({
       where: { id: o.id },
       data: {
+        ...(won ? { wonStudents: JSON.stringify(won.counts), studentsSigned: totalStudents(won.counts), signedValue: won.value, amount: won.value! } : {}),
         stage, probability: stageProbability(stage), closedAt: stage === "Won" || stage === "Lost" ? new Date() : null,
         lostReason: stage === "Lost" ? lostReason : null,
         notes: [o.notes, `[${new Date().toISOString().slice(0, 10)}] ${o.stage} → ${stage}: ${remarks}`].filter(Boolean).join("\n"),
       },
     });
     if (stage === "Won") await advanceStage(tx, o.prospectId, STAGE_FOR.won, ctx.user.id, `Opportunity ${o.oppId} won (${remarks})`);
-    await audit(tx, ctx.user.id, "stage", "Opportunity", o.id, { from: o.stage, to: stage, remarks, lostReason });
+    await audit(tx, ctx.user.id, "stage", "Opportunity", o.id, { from: o.stage, to: stage, remarks, lostReason, ...(won ? { students: totalStudents(won.counts), signedValue: won.value } : {}) });
   });
   revalidatePath(`/opportunities/${o.id}`);
   return { ok: true, message: `Moved to ${stage}.` };
@@ -167,4 +187,25 @@ export async function decideApproval(_prev: State | undefined, fd: FormData): Pr
   revalidatePath(`/opportunities/${o.id}`);
   revalidatePath("/opportunities");
   return { ok: true, message: decision === "Approved" ? "Approved." : "Rejected." };
+}
+
+/** Add or correct the signed details of a Won deal (also for deals won before these fields existed). */
+export async function saveWonDetails(_prev: State | undefined, fd: FormData): Promise<State> {
+  const ctx = await loadOpp(String(fd.get("id")));
+  if (!ctx?.editable) return { error: "You cannot update this opportunity." };
+  const o = ctx.opp;
+  if (o.stage !== "Won") return { error: "Only won deals have signed details." };
+  const won = parseWon(fd, o.prospect.accountType);
+  if (won.error) return { error: won.error };
+  const studentsSigned = totalStudents(won.counts);
+  await prisma.$transaction(async (tx) => {
+    await tx.opportunity.update({
+      where: { id: o.id },
+      data: { wonStudents: JSON.stringify(won.counts), studentsSigned, signedValue: won.value, amount: won.value! },
+    });
+    await audit(tx, ctx.user.id, "update", "Opportunity", o.id, { wonDetails: true, students: studentsSigned, signedValue: won.value, previousAmount: o.amount });
+  });
+  revalidatePath(`/opportunities/${o.id}`);
+  revalidatePath(`/prospects/${o.prospectId}`);
+  return { ok: true, message: "Signed details saved." };
 }

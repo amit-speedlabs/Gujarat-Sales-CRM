@@ -1,3 +1,4 @@
+import { avgPerStudent, countRows, parseCounts } from "@/lib/won-details";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser, getTeamIds } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -56,7 +57,7 @@ const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
   async opportunities({ su, teamIds }) {
     const rows = await prisma.opportunity.findMany({
       where: activityScopeWhere(su, teamIds, "ownerId"),
-      include: { prospect: { select: { crmId: true, schoolName: true, state: true, city: true } }, owner: { select: { name: true } }, lines: { include: { programme: true } } },
+      include: { prospect: { select: { crmId: true, schoolName: true, state: true, city: true, accountType: true } }, owner: { select: { name: true } }, lines: { include: { programme: true } } },
       orderBy: { oppId: "asc" },
     });
     return toCsv(rows, [
@@ -64,7 +65,9 @@ const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
       ["State", (o) => o.prospect.state], ["City", (o) => o.prospect.city], ["Owner", (o) => o.owner.name], ["Stage", (o) => o.stage],
       ["Probability %", (o) => o.probability], ["Amount", (o) => o.amount], ["Weighted", (o) => Math.round((o.amount * o.probability) / 100)],
       ["Programmes", (o) => o.lines.map((l) => `${l.programme.name}: ${l.amount}`).join("; ")], ["Academic Year", (o) => o.academicYear],
-      ["Expected Close", (o) => o.expectedCloseDate], ["Approval", (o) => o.approvalStatus], ["Closed", (o) => o.closedAt], ["Lost Reason", (o) => o.lostReason], ["Created", (o) => o.createdAt],
+      ["Expected Close", (o) => o.expectedCloseDate], ["Approval", (o) => o.approvalStatus], ["Closed", (o) => o.closedAt], ["Lost Reason", (o) => o.lostReason], ["Students Signed", (o) => o.studentsSigned], ["Signed Value", (o) => o.signedValue],
+      ["Avg Price per Student", (o) => avgPerStudent(o.signedValue, o.studentsSigned)],
+      ["Students by Grade / Course", (o) => countRows(parseCounts(o.wonStudents), o.prospect.accountType).map((r) => `${r.label}: ${r.students}`).join("; ")], ["Created", (o) => o.createdAt],
     ]);
   },
   async activity({ su, teamIds, range }) {

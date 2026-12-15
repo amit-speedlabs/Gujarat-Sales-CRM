@@ -18,6 +18,7 @@ import { QualityTab } from "@/components/reports/Quality";
 import { compactINR, scopes, type ReportContext } from "@/components/reports/context";
 import { TypeTabs } from "@/components/ui";
 import { ACCOUNT_TYPE_PLURALS, typeParam } from "@/lib/account-type";
+import { signedStats, studentsByRow, studentsByStage, avgPerStudent } from "@/lib/won-details";
 import { bucketByMonth, dealStats, followUpDiscipline, funnelReach, lastMonths, pct, stageDurations } from "@/lib/analytics";
 
 type Row = { label: string; total: number; won: number; potential: number };
@@ -38,6 +39,24 @@ function GroupTable({ rows, first, valueLabel = "Potential" }: { rows: Row[]; fi
               <td className="td text-right tabular-nums">{formatINR(r.potential)}</td>
             </tr>
           ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function StudentTable({ rows, first }: { rows: { key: string; label: string; students: number; deals?: number }[]; first: string }) {
+  const total = rows.reduce((a, r) => a + r.students, 0);
+  return (
+    <div className="scroll-x overflow-x-auto">
+      <table className="min-w-full text-sm">
+        <thead><tr><th className="th">{first}</th>{rows.some((r) => r.deals != null) && <th className="th text-right">Deals</th>}<th className="th text-right">Students</th><th className="th text-right">Share</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.length === 0 && <tr><td className="td text-slate-400" colSpan={4}>No signed students in this period</td></tr>}
+          {rows.map((r) => (
+            <tr key={r.key}><td className="td">{r.label}</td>{r.deals != null && <td className="td text-right tabular-nums">{r.deals}</td>}<td className="td text-right tabular-nums">{r.students.toLocaleString("en-IN")}</td><td className="td text-right tabular-nums">{total ? `${Math.round((r.students / total) * 100)}%` : "—"}</td></tr>
+          ))}
+          {rows.length > 1 && <tr className="font-semibold"><td className="td">Total</td>{rows.some((r) => r.deals != null) && <td className="td" />}<td className="td text-right tabular-nums">{total.toLocaleString("en-IN")}</td><td className="td" /></tr>}
         </tbody>
       </table>
     </div>
@@ -172,7 +191,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (tab === "opportunities") {
     const opps = await prisma.opportunity.findMany({
       where: { AND: [sc.opps, { OR: [{ createdAt: { gte: range.start, lte: range.end } }, { closedAt: { gte: range.start, lte: range.end } }, { stage: { notIn: ["Won", "Lost"] } }] }] },
-      include: { owner: { select: { name: true } }, prospect: { select: { state: true, category: true, accountType: true } }, lines: { include: { programme: { select: { name: true } } } } },
+      include: { owner: { select: { name: true } }, prospect: { select: { schoolName: true, state: true, category: true, accountType: true } }, lines: { include: { programme: { select: { name: true } } } } },
     });
     const wonIn = opps.filter((o) => o.stage === "Won" && o.closedAt && o.closedAt >= range.start && o.closedAt <= range.end);
     const lostIn = opps.filter((o) => o.stage === "Lost" && o.closedAt && o.closedAt >= range.start && o.closedAt <= range.end);
@@ -182,17 +201,50 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       r.total++; if (o.stage === "Won") r.won++; r.potential += l.amount; progRows.set(l.programme.name, r);
     }
     const deals = dealStats([...wonIn, ...lostIn]);
+    const signedRows = wonIn.map((o) => ({ ...o, accountType: o.prospect.accountType }));
+    const signed = signedStats(signedRows);
+    const signedSchools = signedRows.filter((o) => o.accountType !== "Coaching");
+    const signedCoaching = signedRows.filter((o) => o.accountType === "Coaching");
     body = (
       <>
-        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Kpi label="Won (period)" value={compactINR(deals.wonValue)} hint={`${deals.won} deals`} />
           <Kpi label="Win rate" value={deals.winRate == null ? "—" : `${deals.winRate}%`} hint={`${deals.won} won · ${deals.lost} lost`} />
           <Kpi label="Average deal" value={deals.avgDeal ? compactINR(deals.avgDeal) : "—"} />
           <Kpi label="Average cycle" value={deals.avgCycleDays == null ? "—" : `${Math.round(deals.avgCycleDays)} days`} hint="created → won" />
+          <Kpi label="Students signed" value={signed.students.toLocaleString("en-IN")} hint={signed.missing ? `${signed.missing} won deal${signed.missing === 1 ? "" : "s"} without student count` : `${signed.deals} deals`} />
+          <Kpi label="Avg price / student" value={signed.avg ? formatINR(signed.avg) : "—"} hint="signed value ÷ students" />
         </div>
         <p className="mb-4 text-sm text-slate-600">Open deals plus deals created or closed in the period. Won {formatINR(wonIn.reduce((a, o) => a + o.amount, 0))} ({wonIn.length}) and lost {lostIn.length} between {range.from} and {range.to}.
           {canExport && <> <a href={dl("opportunities")} className="font-medium text-brand-600">Download CSV</a></>}</p>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <Section title="Deals signed (period)">
+            <div className="scroll-x overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead><tr><th className="th">Account</th><th className="th">Owner</th><th className="th text-right">Students</th><th className="th text-right">Value</th><th className="th text-right">Per student</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {wonIn.length === 0 && <tr><td className="td text-slate-400" colSpan={5}>No deals won in this period</td></tr>}
+                  {[...wonIn].sort((a, b) => b.amount - a.amount).map((o) => {
+                    const avg = avgPerStudent(o.amount, o.studentsSigned);
+                    return (
+                      <tr key={o.id}>
+                        <td className="td"><Link href={`/opportunities/${o.id}`} className="font-medium hover:text-brand-600">{o.prospect.schoolName}</Link></td>
+                        <td className="td">{o.owner.name}</td>
+                        <td className="td text-right tabular-nums">{o.studentsSigned ? o.studentsSigned.toLocaleString("en-IN") : <span className="text-amber-700">Not added</span>}</td>
+                        <td className="td text-right tabular-nums">{formatINR(o.amount)}</td>
+                        <td className="td text-right tabular-nums">{avg ? formatINR(avg) : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+          {accountType !== "Coaching" && <Section title="Students signed by grade (schools)">
+            <StudentTable first="Grade" rows={studentsByRow(signedSchools, "School")} />
+            {studentsByStage(signedSchools).length > 0 && <p className="mt-3 text-xs text-slate-500">By NEP stage: {studentsByStage(signedSchools).map((r) => `${r.label} ${r.students.toLocaleString("en-IN")}`).join(" · ")}</p>}
+          </Section>}
+          {accountType !== "School" && <Section title="Students signed by course (coaching)"><StudentTable first="Course / batch" rows={studentsByRow(signedCoaching, "Coaching")} /></Section>}
           <Section title="By stage"><GroupTable first="Stage" valueLabel="Value" rows={OPP_STAGES.map((s) => { const xs = opps.filter((o) => o.stage === s.name); return { label: s.name, total: xs.length, won: s.won ? xs.length : 0, potential: xs.reduce((a, o) => a + o.amount, 0) }; })} /></Section>
           <Section title="By programme"><GroupTable first="Programme" valueLabel="Value" rows={[...progRows.values()].sort((a, b) => b.potential - a.potential)} /></Section>
           <Section title="By owner"><GroupTable first="Owner" valueLabel="Value" rows={group(opps, (o) => [o.owner.name], (o) => o.stage === "Won", (o) => o.amount)} /></Section>

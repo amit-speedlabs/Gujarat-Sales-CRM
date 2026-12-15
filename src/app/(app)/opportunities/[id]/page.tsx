@@ -6,11 +6,14 @@ import { getScope } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/roles";
 import { canEditProspect, canViewProspect } from "@/lib/scope";
-import { APPROVAL_STYLE, LOST_REASONS, OPP_STAGES, approvalNeeded, stageNeedsApproval } from "@/lib/opportunity";
+import { APPROVAL_STYLE, OPP_STAGES, approvalNeeded, stageNeedsApproval } from "@/lib/opportunity";
 import { formatDate, formatDateTime, formatINR } from "@/lib/format";
-import { decideApproval, updateOppStage } from "@/server/opportunity-actions";
+import { decideApproval, saveWonDetails } from "@/server/opportunity-actions";
 import { getApprovalThreshold } from "@/server/settings";
-import { SearchSelect } from "@/components/SearchSelect";
+import { OppStageForm } from "@/components/OppStageForm";
+import { WonDetailsFields } from "@/components/WonDetailsFields";
+import { avgPerStudent, byNepStage, countRows, parseCounts, suggestedKeys } from "@/lib/won-details";
+import { isCoaching } from "@/lib/account-type";
 
 
 export default async function OpportunityPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,6 +31,12 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
   const closed = o.stage === "Won" || o.stage === "Lost";
   const threshold = await getApprovalThreshold();
   const blocked = approvalNeeded(o.amount, threshold) && o.approvalStatus !== "Approved";
+  const quoted = o.lines.reduce((a, l) => a + l.amount, 0);
+  const counts = parseCounts(o.wonStudents);
+  const coaching = isCoaching(o.prospect.accountType);
+  const suggested = suggestedKeys(o.prospect.accountType, o.prospect.grades, o.prospect.exams);
+  const avg = avgPerStudent(o.signedValue, o.studentsSigned);
+  const stageRows = byNepStage(counts);
   const canApprove = can(user.role, "opportunities.approve") && o.ownerId !== user.id && o.approvalStatus === "Pending";
 
   return (
@@ -57,7 +66,47 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Section title="Programmes & value">
+          {o.stage === "Won" && (
+            <Section title="Signed deal">
+              {o.studentsSigned ? (
+                <>
+                  <div className="mb-4 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-emerald-50 p-2"><p className="text-xs text-slate-500">Students</p><p className="text-lg font-semibold tabular-nums">{o.studentsSigned.toLocaleString("en-IN")}</p></div>
+                    <div className="rounded-lg bg-emerald-50 p-2"><p className="text-xs text-slate-500">Deal value</p><p className="text-lg font-semibold tabular-nums">{formatINR(o.signedValue ?? o.amount)}</p></div>
+                    <div className="rounded-lg bg-emerald-50 p-2"><p className="text-xs text-slate-500">Per student</p><p className="text-lg font-semibold tabular-nums">{avg ? formatINR(avg) : "—"}</p></div>
+                  </div>
+                  <div className="scroll-x overflow-x-auto">
+                    <table className="min-w-full text-sm">
+                      <thead><tr><th className="th">{coaching ? "Course / batch" : "Grade"}</th><th className="th text-right">Students</th><th className="th text-right">Share</th></tr></thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {countRows(counts, o.prospect.accountType).map((r) => (
+                          <tr key={r.key}><td className="td">{r.label}</td><td className="td text-right tabular-nums">{r.students.toLocaleString("en-IN")}</td><td className="td text-right tabular-nums text-slate-500">{Math.round((r.students / o.studentsSigned!) * 100)}%</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!coaching && stageRows.length > 1 && (
+                    <p className="mt-3 text-xs text-slate-500">By NEP stage: {stageRows.map((r) => `${r.label} ${r.students.toLocaleString("en-IN")}`).join(" · ")}</p>
+                  )}
+                  {quoted > 0 && Math.round(quoted) !== Math.round(o.signedValue ?? o.amount) && <p className="mt-1 text-xs text-slate-500">Quoted {formatINR(quoted)} before signing.</p>}
+                </>
+              ) : (
+                <p className="text-sm text-amber-700">Students signed and the final deal value were not recorded for this deal.{editable ? " Add them below." : ""}</p>
+              )}
+              {editable && (
+                <details className="mt-4" open={!o.studentsSigned}>
+                  <summary className="cursor-pointer text-sm font-medium text-brand-600">{o.studentsSigned ? "Edit signed details" : "Add signed details"}</summary>
+                  <div className="mt-3">
+                    <ActionForm action={saveWonDetails} submitLabel="Save signed details" resetOnSuccess={false}>
+                      <input type="hidden" name="id" value={o.id} />
+                      <WonDetailsFields accountType={o.prospect.accountType} suggested={suggested} initialCounts={counts} initialValue={o.signedValue ?? o.amount} quotedAmount={quoted} />
+                    </ActionForm>
+                  </div>
+                </details>
+              )}
+            </Section>
+          )}
+          <Section title={o.stage === "Won" ? "Programmes quoted" : "Programmes & value"}>
             <div className="scroll-x overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead><tr><th className="th">Programme</th><th className="th text-right">Students</th><th className="th text-right">Per student</th><th className="th text-right">Amount</th></tr></thead>
@@ -70,8 +119,8 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                       <td className="td text-right tabular-nums">{formatINR(l.amount)}</td>
                     </tr>
                   ))}
-                  <tr className="font-semibold"><td className="td" colSpan={3}>Total</td><td className="td text-right tabular-nums">{formatINR(o.amount)}</td></tr>
-                  <tr className="text-slate-500"><td className="td" colSpan={3}>Weighted ({o.probability}%)</td><td className="td text-right tabular-nums">{formatINR((o.amount * o.probability) / 100)}</td></tr>
+                  <tr className="font-semibold"><td className="td" colSpan={3}>Total</td><td className="td text-right tabular-nums">{formatINR(closed ? quoted : o.amount)}</td></tr>
+                  {!closed && <tr className="text-slate-500"><td className="td" colSpan={3}>Weighted ({o.probability}%)</td><td className="td text-right tabular-nums">{formatINR((o.amount * o.probability) / 100)}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -110,22 +159,10 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           </Section>
           {editable && !closed && (
             <Section title="Move stage">
-              <ActionForm action={updateOppStage} submitLabel="Update stage" resetOnSuccess>
-                <input type="hidden" name="id" value={o.id} />
-                <SearchSelect name="stage" className="input" defaultValue="" required>
-                  <option value="" disabled>New stage…</option>
-                  {OPP_STAGES.filter((s) => s.name !== o.stage).map((s) => (
-                    <option key={s.name} value={s.name} disabled={blocked && stageNeedsApproval(s.name)}>
-                      {s.name}{blocked && stageNeedsApproval(s.name) ? " (needs approval)" : ""}
-                    </option>
-                  ))}
-                </SearchSelect>
-                <SearchSelect name="lostReason" className="input" defaultValue="">
-                  <option value="">Lost reason (if lost)…</option>
-                  {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
-                </SearchSelect>
-                <textarea name="remarks" rows={2} className="input" placeholder="Remarks" required />
-              </ActionForm>
+              <OppStageForm
+                id={o.id} accountType={o.prospect.accountType} suggested={suggested} quotedAmount={o.amount}
+                stages={OPP_STAGES.filter((s) => s.name !== o.stage).map((s) => ({ name: s.name, disabled: blocked && stageNeedsApproval(s.name), note: blocked && stageNeedsApproval(s.name) ? "needs approval" : undefined }))}
+              />
             </Section>
           )}
         </div>
