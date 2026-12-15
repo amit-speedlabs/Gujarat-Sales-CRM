@@ -10,6 +10,7 @@ import { can } from "@/lib/roles";
 import { formatDate, formatDateTime, formatINR, formatTime } from "@/lib/format";
 import { formatStages } from "@/lib/nep-stages";
 import { formatExams, wordsFor } from "@/lib/account-type";
+import { avgPerStudent, wonSummary } from "@/lib/won-details";
 import { setFollowUpStatus } from "@/server/prospect-actions";
 import { getAssignableUsers, getMasterData, getProspectForView } from "@/server/queries";
 
@@ -160,6 +161,21 @@ export default async function ProspectDetailPage({
           </Section>
 
           <Section title={`Opportunities (${p.opportunities.length})`} actions={editable && <Link href={`/opportunities/new?prospect=${p.id}`} className="text-xs font-medium text-brand-600">New opportunity</Link>}>
+            {(() => {
+              const won = p.opportunities.filter((o) => o.stage === "Won");
+              if (!won.length) return null;
+              const students = won.reduce((a, o) => a + (o.studentsSigned ?? 0), 0);
+              const value = won.reduce((a, o) => a + o.amount, 0);
+              const counted = won.filter((o) => o.studentsSigned).reduce((a, o) => a + o.amount, 0);
+              const avg = avgPerStudent(counted, students);
+              return (
+                <div className="mb-3 grid grid-cols-3 gap-2 rounded-lg bg-emerald-50 p-2 text-center text-sm">
+                  <div><p className="text-xs text-slate-500">Signed value</p><p className="font-semibold tabular-nums">{formatINR(value)}</p></div>
+                  <div><p className="text-xs text-slate-500">Students</p><p className="font-semibold tabular-nums">{students ? students.toLocaleString("en-IN") : "—"}</p></div>
+                  <div><p className="text-xs text-slate-500">Per student</p><p className="font-semibold tabular-nums">{avg ? formatINR(avg) : "—"}</p></div>
+                </div>
+              );
+            })()}
             {p.opportunities.length === 0 ? <p className="text-sm text-slate-500">No opportunities yet.</p> : (
               <ul className="divide-y divide-slate-100">
                 {p.opportunities.map((o) => (
@@ -167,6 +183,7 @@ export default async function ProspectDetailPage({
                     <div>
                       <Link href={`/opportunities/${o.id}`} className="font-medium hover:text-brand-600">{o.name}</Link>
                       <div className="text-xs text-slate-500">{o.oppId} · {o.stage} · {o.owner.name}{o.expectedCloseDate && ` · close ${formatDate(o.expectedCloseDate)}`}</div>
+                      {o.stage === "Won" && <div className="text-xs text-emerald-700">{wonSummary(o.studentsSigned, o.signedValue ?? o.amount) ?? "Signed details not added yet"}</div>}
                     </div>
                     <span className="font-medium tabular-nums">{formatINR(o.amount)}</span>
                   </li>

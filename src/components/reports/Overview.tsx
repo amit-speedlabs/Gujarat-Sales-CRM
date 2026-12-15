@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { Section } from "@/components/ui";
 import { BarList, ColumnChart, Kpi } from "@/components/Charts";
 import { OPEN_OPP_STAGES } from "@/lib/opportunity";
+import { avgPerStudent } from "@/lib/won-details";
 import { bucketByMonth, changePct, dealStats, forecastByMonth, lastMonths, nextMonths, pct, previousPeriod } from "@/lib/analytics";
 import { formatINR } from "@/lib/format";
 import { compactINR, scopes, type ReportContext } from "./context";
@@ -22,7 +23,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
     prisma.meeting.findMany({ where: { AND: [s.meetings, MEETINGS_HELD, { completedAt: { gte: earliest } }] }, select: { completedAt: true } }),
     prisma.opportunity.findMany({
       where: { AND: [s.opps, { OR: [{ createdAt: { gte: earliest } }, { closedAt: { gte: earliest } }] }] },
-      select: { stage: true, amount: true, probability: true, expectedCloseDate: true, createdAt: true, closedAt: true, owner: { select: { name: true } } },
+      select: { stage: true, amount: true, probability: true, expectedCloseDate: true, createdAt: true, closedAt: true, studentsSigned: true, owner: { select: { name: true } } },
     }),
     prisma.opportunity.findMany({
       where: { AND: [s.opps, { stage: { in: OPEN_OPP_STAGES } }] },
@@ -43,6 +44,9 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
   const closedPrev = opps.filter((o) => (o.stage === "Won" || o.stage === "Lost") && inR(o.closedAt, prev.start, prev.end));
   const deals = dealStats(closedNow);
   const dealsPrev = dealStats(closedPrev);
+  const wonNow = closedNow.filter((o) => o.stage === "Won");
+  const studentsNow = wonNow.reduce((a, o) => a + (o.studentsSigned ?? 0), 0);
+  const perStudent = avgPerStudent(wonNow.filter((o) => o.studentsSigned).reduce((a, o) => a + o.amount, 0), studentsNow);
   const weighted = openOpps.reduce((a, o) => a + (o.amount * o.probability) / 100, 0);
   const openTotal = openOpps.reduce((a, o) => a + o.amount, 0);
   const forecast = forecastByMonth(openOpps, nextMonths(6), OPEN_OPP_STAGES);
@@ -64,7 +68,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
         <Kpi label="Field visits" value={visNow.length} change={changePct(visNow.length, visPrev)} hint={visNow.length ? `${pct(visNow.filter((v) => v.checkInLat != null).length, visNow.length)}% GPS-verified` : undefined} />
         <Kpi label="Meetings held" value={meetNow} change={changePct(meetNow, meetPrev)} />
         <Kpi label="Opportunities created" value={oppNow} change={changePct(oppNow, oppPrev)} />
-        <Kpi label="Revenue won" value={compactINR(deals.wonValue)} change={changePct(deals.wonValue, dealsPrev.wonValue)} hint={`${deals.won} deal${deals.won === 1 ? "" : "s"}`} />
+        <Kpi label="Revenue won" value={compactINR(deals.wonValue)} change={changePct(deals.wonValue, dealsPrev.wonValue)} hint={`${deals.won} deal${deals.won === 1 ? "" : "s"}${studentsNow ? ` · ${studentsNow.toLocaleString("en-IN")} students` : ""}${perStudent ? ` · ₹${perStudent.toLocaleString("en-IN")}/student` : ""}`} />
         <Kpi label="Win rate" value={deals.winRate == null ? "—" : `${deals.winRate}%`} hint={`${deals.won} won · ${deals.lost} lost`} />
         <Kpi label="Weighted pipeline" value={compactINR(weighted)} hint={`${compactINR(openTotal)} open · ${openOpps.length} deals`} />
         <Kpi label="Avg sales cycle" value={deals.avgCycleDays == null ? "—" : `${Math.round(deals.avgCycleDays)} days`} hint={deals.avgDeal ? `avg deal ${compactINR(deals.avgDeal)}` : undefined} />

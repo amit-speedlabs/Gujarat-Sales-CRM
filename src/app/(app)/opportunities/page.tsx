@@ -1,3 +1,4 @@
+import { wonSummary } from "@/lib/won-details";
 import Link from "next/link";
 import { FilterToggle } from "@/components/FilterToggle";
 import type { Prisma } from "@prisma/client";
@@ -117,6 +118,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
                   <div className="shrink-0 font-semibold tabular-nums text-slate-900">{formatINR(o.amount)}</div>
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500">{o.oppId} · {o.lines.map((l) => l.programme.code ?? l.programme.name).join(", ") || "No programmes"}</div>
+                {o.stage === "Won" && o.studentsSigned ? <div className="mt-0.5 text-xs text-emerald-700">{wonSummary(o.studentsSigned, o.amount)}</div> : null}
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                   <span className="badge bg-slate-50 text-slate-700 ring-slate-200">{o.stage} · {o.probability}%</span>
                   <span className={`badge ${APPROVAL_STYLE[o.approvalStatus]}`}>{o.approvalStatus}</span>
@@ -142,7 +144,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
                     <td className="td max-w-[14rem] text-xs">{o.lines.map((l) => l.programme.code ?? l.programme.name).join(", ")}</td>
                     <td className="td whitespace-nowrap">{o.stage} <span className="text-xs text-slate-400">{o.probability}%</span></td>
                     <td className="td"><span className={`badge ${APPROVAL_STYLE[o.approvalStatus]}`}>{o.approvalStatus}</span></td>
-                    <td className="td text-right tabular-nums">{formatINR(o.amount)}</td>
+                    <td className="td text-right tabular-nums">{formatINR(o.amount)}{o.stage === "Won" && o.studentsSigned ? <div className="whitespace-nowrap text-xs text-emerald-700">{wonSummary(o.studentsSigned, o.amount)}</div> : null}</td>
                     <td className={`td whitespace-nowrap text-xs ${overdue ? "font-medium text-rose-600" : "text-slate-500"}`}>{formatDate(o.expectedCloseDate)}</td>
                     <td className="td">{o.owner.name}</td>
                   </tr>

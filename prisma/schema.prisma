@@ -284,6 +284,11 @@ model Opportunity {
   amount            Float     @default(0) // sum of lines
   closedAt          DateTime?
   lostReason        String?
+  // Filled in when the deal is Won: students per grade (school) or course (coaching) as JSON,
+  // their total, and the signed value (also copied to amount so revenue reports use it).
+  wonStudents       String?
+  studentsSigned    Int?
+  signedValue       Float?
   notes             String?
   approvalStatus    String    @default("Not Required") // Not Required, Pending, Approved, Rejected
   approverId        String?
