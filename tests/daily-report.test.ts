@@ -20,7 +20,18 @@ const base: DailyReport = {
 
 describe("daily report", () => {
   it("totals visits, meetings and photos", () => {
-    expect(reportTotals(base)).toEqual({ visits: 1, meetings: 1, schools: 2, photos: 2 });
+    expect(reportTotals(base)).toEqual({ visits: 1, meetings: 1, schools: 2, photos: 2, workshops: 0 });
+  });
+
+  it("lists workshops conducted", () => {
+    const r = { ...base, done: [...base.done, { kind: "Workshop", mode: "In-person", purpose: "Robotics & AI workshop · Free demo · 120 students", school: "Udgam School", city: "Ahmedabad", time: "11:00 am", outcome: "Proposal requested", notes: null, nextSteps: null, photos: 3 }] };
+    expect(reportTotals(r).workshops).toBe(1);
+    const t = reportText(r);
+    expect(t).toContain("🤖 Workshops conducted: *1*");
+    expect(t).toContain("*Visits, meetings & workshops (3)*");
+    expect(t).toContain("3. Udgam School, Ahmedabad · Workshop · 11:00 am");
+    expect(t).toContain("Robotics & AI workshop · Free demo · 120 students → Proposal requested");
+    expect(reportText(base)).not.toContain("Workshops");
   });
 
   it("builds a WhatsApp message with every section", () => {

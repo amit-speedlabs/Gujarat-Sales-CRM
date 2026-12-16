@@ -4,9 +4,11 @@ import { BarList, ColumnChart, Kpi } from "@/components/Charts";
 import { OPEN_OPP_STAGES } from "@/lib/opportunity";
 import { avgPerStudent } from "@/lib/won-details";
 import { bucketByMonth, changePct, dealStats, forecastByMonth, lastMonths, nextMonths, pct, previousPeriod } from "@/lib/analytics";
-import { formatINR } from "@/lib/format";
+import { endOfIstDay, formatINR, istDateString } from "@/lib/format";
 import { compactINR, scopes, type ReportContext } from "./context";
 import { FIELD_VISITS_DONE, MEETINGS_HELD } from "@/lib/activity";
+import { KIND_WORKSHOP } from "@/lib/constants";
+import { scheduledUntil, workshopCounts } from "@/lib/workshop";
 
 export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
   const s = scopes(ctx);
@@ -17,7 +19,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
   const earliest = new Date(Math.min(trendStart.getTime(), prev.start.getTime()));
   const inR = (d: Date | null, a: Date, b: Date) => !!d && d >= a && d <= b;
 
-  const [prospects, visits, meetings, opps, openOpps] = await Promise.all([
+  const [prospects, visits, meetings, opps, openOpps, workshops] = await Promise.all([
     prisma.prospect.findMany({ where: { AND: [s.prospects, { createdAt: { gte: earliest } }] }, select: { createdAt: true } }),
     prisma.meeting.findMany({ where: { AND: [s.meetings, FIELD_VISITS_DONE, { scheduledAt: { gte: earliest } }] }, select: { scheduledAt: true, checkInLat: true, owner: { select: { name: true } } } }),
     prisma.meeting.findMany({ where: { AND: [s.meetings, MEETINGS_HELD, { completedAt: { gte: earliest } }] }, select: { completedAt: true } }),
@@ -29,6 +31,7 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
       where: { AND: [s.opps, { stage: { in: OPEN_OPP_STAGES } }] },
       select: { stage: true, amount: true, probability: true, expectedCloseDate: true, createdAt: true, closedAt: true },
     }),
+    prisma.meeting.findMany({ where: { AND: [s.meetings, { kind: KIND_WORKSHOP, scheduledAt: { gte: earliest } }] }, select: { status: true, scheduledAt: true } }),
   ]);
 
   const count = <T,>(xs: T[], d: (x: T) => Date | null, a: Date, b: Date) => xs.filter((x) => inR(d(x), a, b)).length;
@@ -38,6 +41,9 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
   const visPrev = count(visits, (v) => v.scheduledAt, prev.start, prev.end);
   const meetNow = count(meetings, (m) => m.completedAt, start, end);
   const meetPrev = count(meetings, (m) => m.completedAt, prev.start, prev.end);
+  const wsUntil = endOfIstDay(scheduledUntil(ctx.range.to, istDateString()));
+  const wsNow = workshopCounts(workshops.filter((w) => inR(w.scheduledAt, start, wsUntil)));
+  const wsPrev = workshopCounts(workshops.filter((w) => inR(w.scheduledAt, prev.start, prev.end)));
   const oppNow = count(opps, (o) => o.createdAt, start, end);
   const oppPrev = count(opps, (o) => o.createdAt, prev.start, prev.end);
   const closedNow = opps.filter((o) => (o.stage === "Won" || o.stage === "Lost") && inR(o.closedAt, start, end));
@@ -67,6 +73,8 @@ export async function OverviewTab({ ctx }: { ctx: ReportContext }) {
         <Kpi label={ctx.accountType === "Coaching" ? "New institutes" : ctx.accountType === "School" ? "New schools" : "New schools & institutes"} value={newNow} change={changePct(newNow, newPrev)} />
         <Kpi label="Field visits" value={visNow.length} change={changePct(visNow.length, visPrev)} hint={visNow.length ? `${pct(visNow.filter((v) => v.checkInLat != null).length, visNow.length)}% GPS-verified` : undefined} />
         <Kpi label="Meetings held" value={meetNow} change={changePct(meetNow, meetPrev)} />
+        <Kpi label="Workshops scheduled" value={wsNow.scheduled} change={changePct(wsNow.scheduled, wsPrev.scheduled)} hint={`${wsNow.upcoming} upcoming`} href={`/reports?tab=workshops&from=${ctx.range.from}&to=${ctx.range.to}${ctx.accountType ? `&type=${ctx.accountType}` : ""}`} />
+        <Kpi label="Workshops completed" value={wsNow.completed} change={changePct(wsNow.completed, wsPrev.completed)} hint={wsNow.completionRate == null ? undefined : `${wsNow.completionRate}% of scheduled`} href={`/reports?tab=workshops&from=${ctx.range.from}&to=${ctx.range.to}${ctx.accountType ? `&type=${ctx.accountType}` : ""}`} />
         <Kpi label="Opportunities created" value={oppNow} change={changePct(oppNow, oppPrev)} />
         <Kpi label="Revenue won" value={compactINR(deals.wonValue)} change={changePct(deals.wonValue, dealsPrev.wonValue)} hint={`${deals.won} deal${deals.won === 1 ? "" : "s"}${studentsNow ? ` · ${studentsNow.toLocaleString("en-IN")} students` : ""}${perStudent ? ` · ₹${perStudent.toLocaleString("en-IN")}/student` : ""}`} />
         <Kpi label="Win rate" value={deals.winRate == null ? "—" : `${deals.winRate}%`} hint={`${deals.won} won · ${deals.lost} lost`} />

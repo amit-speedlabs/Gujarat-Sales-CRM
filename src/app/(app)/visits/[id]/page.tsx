@@ -11,7 +11,11 @@ import { getScope } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/roles";
 import { canEditProspect, canViewProspect } from "@/lib/scope";
-import { ACTIVITY_OUTCOMES, FOLLOWUP_TYPES, KIND_VISIT } from "@/lib/constants";
+import { ACTIVITY_OUTCOMES, FOLLOWUP_TYPES, KIND_VISIT, KIND_WORKSHOP } from "@/lib/constants";
+import { formatStages } from "@/lib/nep-stages";
+import { formatINR } from "@/lib/format";
+import { PAID } from "@/lib/workshop";
+import { WorkshopFormatFields, WorkshopResultFields } from "@/components/WorkshopForm";
 import { activityLabel, isInPerson } from "@/lib/activity";
 import { formatDateTime, mapsLink } from "@/lib/format";
 import { getMasterData } from "@/server/queries";
@@ -33,7 +37,9 @@ export default async function ActivityPage({ params, searchParams }: { params: P
   const canReview = can(user.role, "meetings.review") && a.status === "Completed" && a.ownerId !== user.id &&
     (can(user.role, "prospects.viewAll") || teamIds.includes(a.ownerId));
   const isVisit = a.kind === KIND_VISIT;
-  const noun = isVisit ? "visit" : "meeting";
+  const isWorkshop = a.kind === KIND_WORKSHOP;
+  const noun = isWorkshop ? "workshop" : isVisit ? "visit" : "meeting";
+  const Noun = noun[0].toUpperCase() + noun.slice(1);
   const inPerson = isInPerson(a.mode);
   const [follow, { stages }] = await Promise.all([
     a.followUpId ? prisma.followUp.findUnique({ where: { id: a.followUpId } }) : Promise.resolve(null),
@@ -42,27 +48,42 @@ export default async function ActivityPage({ params, searchParams }: { params: P
   const inMap = mapsLink(a.checkInLat, a.checkInLng);
   const outMap = mapsLink(a.checkOutLat, a.checkOutLng);
   const minutesAtSchool = a.checkInAt && a.checkOutAt ? Math.round((+a.checkOutAt - +a.checkInAt) / 60000) : null;
-  const flash = saved === "scheduled" ? `${isVisit ? "Visit" : "Meeting"} scheduled.` : saved || logged ? `${isVisit ? "Visit" : "Meeting"} saved.${follow ? " Follow-up scheduled." : ""}` : null;
+  const flash = saved === "scheduled" ? `${Noun} scheduled.` : saved || logged ? `${Noun} saved.${follow ? " Follow-up scheduled." : ""}` : null;
 
   return (
     <>
       {flash && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{flash}</div>}
       <PageHeader title={a.prospect.schoolName}
-        subtitle={`${activityLabel(a)} · ${a.title !== a.meetingType ? `${a.title} · ` : ""}${a.meetingType} · ${formatDateTime(a.scheduledAt)} · ${a.owner.name}`}
+        subtitle={isWorkshop
+          ? `${a.title}${a.mode !== "In-person" ? ` · ${a.mode}` : ""} · ${formatDateTime(a.scheduledAt)} · ${a.owner.name}`
+          : `${activityLabel(a)} · ${a.title !== a.meetingType ? `${a.title} · ` : ""}${a.meetingType} · ${formatDateTime(a.scheduledAt)} · ${a.owner.name}`}
         actions={<>
           {a.ownerId === user.id && a.checkInAt && !a.checkOutAt && <CheckOutButton activityId={a.id} />}
           <Link href={`/prospects/${a.prospectId}`} className="btn-secondary">Open record</Link>
         </>} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {isWorkshop && (
+            <Section title="Workshop">
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Topic" value={a.workshopTopic} />
+                <Field label="Free or paid" value={a.workshopFormat === PAID ? `Paid · ${formatINR(a.workshopFee)}` : a.workshopFormat} />
+                <Field label="Grades covered" value={formatStages(a.workshopGrades)} />
+                <Field label="Trainer" value={a.workshopTrainer} />
+                <Field label={a.status === "Completed" ? "Students attended" : "Expected students"} value={a.workshopStudents} />
+                <Field label="Teachers attended" value={a.workshopTeachers} />
+                {a.status === "Completed" && <Field label="School's feedback" value={a.workshopFeedback} />}
+              </dl>
+            </Section>
+          )}
           <Section title="Details">
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Type" value={activityLabel(a)} />
               <Field label="Status" value={a.status} />
-              <Field label="Purpose" value={a.meetingType} />
+              {!isWorkshop && <Field label="Purpose" value={a.meetingType} />}
               <Field label="Duration" value={a.durationMins && `${a.durationMins} min`} />
               <Field label={inPerson ? "Location" : "Link / number"} value={a.location} />
-              <Field label={a.status === "Scheduled" ? "Who you will meet" : "Person met / attendees"} value={a.attendees} />
+              <Field label={isWorkshop ? "School contact" : a.status === "Scheduled" ? "Who you will meet" : "Person met / attendees"} value={a.attendees} />
               <div className="sm:col-span-2"><Field label="Agenda / purpose notes" value={a.agenda && <span className="whitespace-pre-line">{a.agenda}</span>} /></div>
             </dl>
           </Section>
@@ -72,7 +93,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
                 <Field label="Outcome" value={a.outcome} />
                 <Field label="Recorded" value={formatDateTime(a.completedAt)} />
                 <Field label="Next follow-up" value={follow && `${follow.type} · ${formatDateTime(follow.dueAt)} (${follow.status})`} />
-                <div className="sm:col-span-2"><Field label="Discussion notes" value={a.minutes && <span className="whitespace-pre-line">{a.minutes}</span>} /></div>
+                <div className="sm:col-span-2"><Field label={isWorkshop ? "How it went" : "Discussion notes"} value={a.minutes && <span className="whitespace-pre-line">{a.minutes}</span>} /></div>
                 <div className="sm:col-span-2"><Field label="Next steps" value={a.nextSteps && <span className="whitespace-pre-line">{a.nextSteps}</span>} /></div>
               </dl>
             </Section>
@@ -101,6 +122,13 @@ export default async function ActivityPage({ params, searchParams }: { params: P
               <ActionForm action={completeActivity} submitLabel="Mark done" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input type="hidden" name="id" value={a.id} />
                 {inPerson && <div className="sm:col-span-2"><GpsCheckIn hint="On site? Check in to record your location." /></div>}
+                {isWorkshop ? (
+                  <>
+                    <WorkshopResultFields defaultStudents={a.workshopStudents} defaultTeachers={a.workshopTeachers} />
+                    <WorkshopFormatFields defaultFormat={a.workshopFormat ?? "Free demo"} defaultFee={a.workshopFee} />
+                    <div className="sm:col-span-2"><label className="label">Trainer</label><input name="workshopTrainer" defaultValue={a.workshopTrainer ?? ""} className="input" /></div>
+                  </>
+                ) : (
                 <div className="sm:col-span-2">
                   <label className="label">Outcome *</label>
                   <SearchSelect name="outcome" className="input" defaultValue="" required>
@@ -108,8 +136,9 @@ export default async function ActivityPage({ params, searchParams }: { params: P
                     {ACTIVITY_OUTCOMES.map((o) => <option key={o}>{o}</option>)}
                   </SearchSelect>
                 </div>
-                <div className="sm:col-span-2"><label className="label">Person met / attendees</label><input name="attendees" defaultValue={a.attendees ?? ""} className="input" /></div>
-                <div className="sm:col-span-2"><label className="label">Discussion notes{!isVisit && " *"}</label><textarea name="minutes" rows={4} className="input" required={!isVisit} /></div>
+                )}
+                <div className="sm:col-span-2"><label className="label">{isWorkshop ? "School contact" : "Person met / attendees"}</label><input name="attendees" defaultValue={a.attendees ?? ""} className="input" /></div>
+                <div className="sm:col-span-2"><label className="label">{isWorkshop ? "How it went" : "Discussion notes"}{!isVisit && !isWorkshop && " *"}</label><textarea name="minutes" rows={4} className="input" required={!isVisit && !isWorkshop} /></div>
                 <div className="sm:col-span-2"><label className="label">Next steps</label><textarea name="nextSteps" rows={2} className="input" /></div>
                 <div><label className="label">Next follow-up</label><input name="nextFollowUpAt" type="datetime-local" className="input" /></div>
                 <div><label className="label">Follow-up type</label><SearchSelect name="nextFollowUpType" className="input">{FOLLOWUP_TYPES.map((t) => <option key={t}>{t}</option>)}</SearchSelect></div>

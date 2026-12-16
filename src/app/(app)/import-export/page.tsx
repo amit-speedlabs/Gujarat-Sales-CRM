@@ -10,7 +10,8 @@ import { resolveRange } from "@/lib/format";
 const EXPORTS: [string, string, string, boolean][] = [
   ["prospects", "Schools & coaching institutes", "Every school and institute you can see, with all profile fields and their type", false],
   ["opportunities", "Opportunities", "All deals with programme-wise values and approval status", false],
-  ["visits", "Visits & meetings", "Field visits and meetings: GPS check-in, outcome, minutes, next steps and reviews", true],
+  ["visits", "Visits, meetings & workshops", "Field visits, meetings and workshops: GPS check-in, outcome, minutes, next steps and reviews", true],
+  ["workshops", "Workshops", "Robotics & AI workshops: free or paid, fee, grades, students and teachers attended, trainer, feedback, outcome", true],
   ["followups", "Follow-ups & tasks", "Tasks due in the period and their status", true],
   ["activity", "Team activity summary", "Per-salesperson activity totals for the period", true],
 ];
