@@ -232,7 +232,7 @@ model Meeting {
   owner         User      @relation("MeetingOwner", fields: [ownerId], references: [id])
   createdById   String
   title         String
-  kind          String    @default("Meeting") // see ACTIVITY_KINDS: Field visit, Meeting
+  kind          String    @default("Meeting") // Field visit, Meeting, Workshop
   meetingType   String // purpose, see ACTIVITY_PURPOSES
   mode          String    @default("In-person") // In-person, Online, Phone
   scheduledAt   DateTime
@@ -254,6 +254,15 @@ model Meeting {
   checkOutLat   Float?
   checkOutLng   Float?
   followUpId    String? // follow-up auto-created from "next follow-up"
+  // Robotics & AI workshops only (kind "Workshop"), see src/lib/workshop.ts
+  workshopTopic    String? // WORKSHOP_TOPICS
+  workshopFormat   String? // Free demo / Paid
+  workshopFee      Float? // total fee charged to the school (paid workshops)
+  workshopGrades   String? // NEP stage keys, comma-separated
+  workshopStudents Int? // students attended (planned count while scheduled)
+  workshopTeachers Int?
+  workshopTrainer  String? // who conducted it
+  workshopFeedback String? // Excellent / Good / Average / Poor
   reviewedById  String?
   reviewedBy    User?     @relation("MeetingReviewer", fields: [reviewedById], references: [id])
   reviewedAt    DateTime?

@@ -5,8 +5,8 @@ import { ROLES, isRole } from "@/lib/roles";
 
 export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: string; to: string }) {
   const total = rows.reduce(
-    (a, r) => ({ visits: a.visits + r.visits, meetings: a.meetings + r.meetingsHeld, tasks: a.tasks + r.tasksDone, overdue: a.overdue + r.overdueTasks, prospects: a.prospects + r.newProspects, opps: a.opps + r.oppsCreated, pipeline: a.pipeline + r.openPipeline, won: a.won + r.wonValue }),
-    { visits: 0, meetings: 0, tasks: 0, overdue: 0, prospects: 0, opps: 0, pipeline: 0, won: 0 },
+    (a, r) => ({ wsS: a.wsS + r.workshopsScheduled, wsD: a.wsD + r.workshopsDone, visits: a.visits + r.visits, meetings: a.meetings + r.meetingsHeld, tasks: a.tasks + r.tasksDone, overdue: a.overdue + r.overdueTasks, prospects: a.prospects + r.newProspects, opps: a.opps + r.oppsCreated, pipeline: a.pipeline + r.openPipeline, won: a.won + r.wonValue }),
+    { wsS: 0, wsD: 0, visits: 0, meetings: 0, tasks: 0, overdue: 0, prospects: 0, opps: 0, pipeline: 0, won: 0 },
   );
   return (
     <>
@@ -24,15 +24,15 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
             <MiniStat label="Meetings" value={r.meetingsHeld} />
             <MiniStat label="Overdue" value={r.overdueTasks} warn={r.overdueTasks > 0} />
           </dl>
-          {(r.openPipeline > 0 || r.wonValue > 0 || r.newProspects > 0) && (
+          {(r.openPipeline > 0 || r.wonValue > 0 || r.newProspects > 0 || r.workshopsScheduled > 0) && (
             <div className="mt-2 text-xs text-slate-500">
-              {r.newProspects} new prospects · Pipeline {formatINR(r.openPipeline)} · Won {formatINR(r.wonValue)}
+              {r.workshopsScheduled > 0 && `Workshops ${r.workshopsDone} of ${r.workshopsScheduled} done · `}{r.newProspects} new prospects · Pipeline {formatINR(r.openPipeline)} · Won {formatINR(r.wonValue)}
             </div>
           )}
         </Link>
       ))}
       <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold">
-        <span>Total</span><span>{total.visits} visits · {total.meetings} meetings</span>
+        <span>Total</span><span>{total.visits} visits · {total.meetings} meetings · {total.wsD}/{total.wsS} workshops</span>
       </div>
     </div>
     <div className="scroll-x hidden overflow-x-auto md:block">
@@ -40,7 +40,7 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
         <thead>
           <tr>
             <th className="th">Salesperson</th><th className="th text-right">Visits</th><th className="th text-right">Places</th>
-            <th className="th text-right">GPS %</th><th className="th text-right">Meetings</th><th className="th text-right">Tasks done</th>
+            <th className="th text-right">GPS %</th><th className="th text-right">Meetings</th><th className="th text-right" title="Workshops scheduled in the period">Workshops sched.</th><th className="th text-right">Workshops done</th><th className="th text-right">Tasks done</th>
             <th className="th text-right">Overdue</th><th className="th text-right">New prospects</th><th className="th text-right">Opps</th>
             <th className="th text-right">Open pipeline</th><th className="th text-right">Won</th>
           </tr>
@@ -53,6 +53,8 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
               <td className="td text-right tabular-nums">{r.schoolsVisited}</td>
               <td className="td text-right tabular-nums">{r.visits ? `${Math.round((r.gpsVisits / r.visits) * 100)}%` : "—"}</td>
               <td className="td text-right tabular-nums">{r.meetingsHeld}</td>
+              <td className="td text-right tabular-nums">{r.workshopsScheduled}</td>
+              <td className="td text-right tabular-nums">{r.workshopsDone}</td>
               <td className="td text-right tabular-nums">{r.tasksDone}</td>
               <td className={`td text-right tabular-nums ${r.overdueTasks ? "font-medium text-rose-600" : ""}`}>{r.overdueTasks}</td>
               <td className="td text-right tabular-nums">{r.newProspects}</td>
@@ -63,7 +65,7 @@ export function ActivityTable({ rows, from, to }: { rows: ActivityRow[]; from: s
           ))}
           <tr className="bg-slate-50 font-semibold">
             <td className="td">Total</td><td className="td text-right">{total.visits}</td><td className="td" /><td className="td" />
-            <td className="td text-right">{total.meetings}</td><td className="td text-right">{total.tasks}</td><td className="td text-right">{total.overdue}</td>
+            <td className="td text-right">{total.meetings}</td><td className="td text-right">{total.wsS}</td><td className="td text-right">{total.wsD}</td><td className="td text-right">{total.tasks}</td><td className="td text-right">{total.overdue}</td>
             <td className="td text-right">{total.prospects}</td><td className="td text-right">{total.opps}</td>
             <td className="td text-right">{formatINR(total.pipeline)}</td><td className="td text-right">{formatINR(total.won)}</td>
           </tr>

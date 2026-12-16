@@ -50,12 +50,15 @@ describe("navigation", () => {
     expect(keys).not.toContain("prospects");
     expect(keys).not.toContain("settings");
   });
-  it("super admin sees all 12 modules", () => {
-    expect(navKeys("SUPER_ADMIN")).toHaveLength(12);
+  it("super admin sees all 13 modules", () => {
+    expect(navKeys("SUPER_ADMIN")).toHaveLength(13);
   });
   it("visits and meetings are one tab", () => {
     const nav = navForRole("SALES_EXEC");
     expect(nav.filter((n) => n.href === "/visits")).toHaveLength(1);
     expect(nav.some((n) => n.href === "/meetings")).toBe(false);
+  });
+  it("everyone sees the Workshops tab", () => {
+    for (const r of ["SALES_EXEC", "ASM", "MANAGEMENT", "SUPER_ADMIN"]) expect(navKeys(r)).toContain("workshops");
   });
 });

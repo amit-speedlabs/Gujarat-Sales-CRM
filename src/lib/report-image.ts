@@ -77,7 +77,7 @@ function paint(ctx: Ctx, r: DailyReport, logo: HTMLImageElement | null, draw: bo
 
   // Stat tiles
   const t = reportTotals(r);
-  const tiles: [string, number][] = [["Field visits", t.visits], ["Meetings", t.meetings], ["New added", r.newSchools.length], ["Photos", t.photos]];
+  const tiles: [string, number][] = [["Field visits", t.visits], ["Meetings", t.meetings], ["New added", r.newSchools.length], t.workshops ? ["Workshops", t.workshops] : ["Photos", t.photos]];
   const gap = 20;
   const tw = (W - PAD * 2 - gap * 3) / 4;
   tiles.forEach(([label, n], i) => {
@@ -95,7 +95,7 @@ function paint(ctx: Ctx, r: DailyReport, logo: HTMLImageElement | null, draw: bo
   if (r.tasksDone) { y += 18; text(`${r.tasksDone} task${r.tasksDone === 1 ? "" : "s"} completed`, f(24, 500), MUTED); }
 
   // Visits & meetings
-  heading(`Visits & meetings (${r.done.length})`);
+  heading(`${t.workshops ? "Visits, meetings & workshops" : "Visits & meetings"} (${r.done.length})`);
   if (!r.done.length) text("No visits or meetings logged.", f(26), MUTED);
   r.done.forEach((a, i) => {
     const top = y;
@@ -105,7 +105,7 @@ function paint(ctx: Ctx, r: DailyReport, logo: HTMLImageElement | null, draw: bo
     if (a.notes) text(clip(a.notes, 240), f(24), INK, PAD + 24);
     if (a.nextSteps) text(`Next: ${clip(a.nextSteps, 160)}`, f(24), INK, PAD + 24);
     if (a.photos) text(`${a.photos} photo${a.photos === 1 ? "" : "s"}`, f(22, 500), MUTED, PAD + 24);
-    rect(PAD, top + 4, 6, y - top - 8, a.kind === "Meeting" ? "#6366f1" : "#f59e0b", 3);
+    rect(PAD, top + 4, 6, y - top - 8, a.kind === "Workshop" ? "#14b8a6" : a.kind === "Meeting" ? "#6366f1" : "#f59e0b", 3);
     y += 18;
     if (i < r.done.length - 1) { rect(PAD + 24, y - 10, W - PAD * 2 - 24, 2, LINE); y += 8; }
   });

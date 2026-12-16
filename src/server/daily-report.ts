@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { KIND_MEETING, KIND_VISIT } from "@/lib/constants";
+import { KIND_MEETING, KIND_VISIT, KIND_WORKSHOP } from "@/lib/constants";
 import { endOfIstDay, formatTime, startOfIstDay } from "@/lib/format";
 import { dayLabel, shiftDate, type DailyReport } from "@/lib/daily-report";
 import { ROLES, isRole } from "@/lib/roles";
@@ -23,7 +23,7 @@ export async function getDailyReport(repId: string, date: string): Promise<Daily
     prisma.meeting.findMany({
       where: {
         ownerId: repId, status: "Completed",
-        OR: [{ kind: KIND_VISIT, scheduledAt: day }, { kind: KIND_MEETING, completedAt: day }],
+        OR: [{ kind: { in: [KIND_VISIT, KIND_WORKSHOP] }, scheduledAt: day }, { kind: KIND_MEETING, completedAt: day }],
       },
       include: { prospect: school, attachments: { select: { mimeType: true } } },
       orderBy: { scheduledAt: "asc" },
@@ -78,7 +78,8 @@ export async function getDailyReport(repId: string, date: string): Promise<Daily
     repName: rep.name,
     repRole: isRole(rep.role) ? ROLES[rep.role] : rep.role,
     done: done.map((m) => ({
-      kind: m.kind, mode: m.mode, purpose: m.meetingType,
+      kind: m.kind, mode: m.mode,
+      purpose: m.kind === KIND_WORKSHOP ? `${m.title}${m.workshopStudents ? ` · ${m.workshopStudents} students` : ""}` : m.meetingType,
       school: m.prospect.schoolName, city: m.prospect.city,
       time: formatTime(m.checkInAt ?? m.scheduledAt),
       outcome: m.outcome, notes: m.minutes, nextSteps: m.nextSteps,

@@ -11,12 +11,12 @@ import { GpsCheckIn } from "@/components/GpsCheckIn";
 
 type Opt = { id: string; label: string };
 
-function toLocalInput(d: Date) {
+export function toLocalInput(d: Date) {
   const off = d.getTimezoneOffset();
   return new Date(d.getTime() - off * 60000).toISOString().slice(0, 16);
 }
 
-function Segmented<T extends string>({ name, value, onChange, options }: { name: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
+export function Segmented<T extends string>({ name, value, onChange, options }: { name: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
     <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm" role="radiogroup">
       <input type="hidden" name={name} value={value} />

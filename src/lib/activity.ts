@@ -1,4 +1,4 @@
-import { ACTIVITY_KINDS, ACTIVITY_OUTCOMES, ACTIVITY_PURPOSES, KIND_MEETING, KIND_VISIT, MEETING_MODES, STAGE_FOR } from "./constants";
+import { ACTIVITY_KINDS, ACTIVITY_OUTCOMES, ACTIVITY_PURPOSES, KIND_MEETING, KIND_VISIT, KIND_WORKSHOP, MEETING_MODES, STAGE_FOR } from "./constants";
 
 /** Rules for the combined "Visits & Meetings" activity. Pure, so it is unit-tested. */
 
@@ -11,6 +11,7 @@ export function activityLabel(a: { kind: string; mode: string }) {
 
 /** The sales stage an activity implies (stages only ever move forward), or null. */
 export function stageForActivity(a: { kind: string; status: "Scheduled" | "Completed"; metSomeone: boolean }): string | null {
+  if (a.kind === KIND_WORKSHOP) return a.status === "Scheduled" ? STAGE_FOR.meetingScheduled : STAGE_FOR.workshopDone;
   if (a.kind === KIND_MEETING) return a.status === "Scheduled" ? STAGE_FOR.meetingScheduled : STAGE_FOR.meetingCompleted;
   if (a.status === "Scheduled") return null;
   return a.metSomeone ? STAGE_FOR.connected : STAGE_FOR.visit;
@@ -45,3 +46,9 @@ export function outcomeError(a: { kind: string; outcome: string | null; notes: s
 export const FIELD_VISITS_DONE = { kind: KIND_VISIT, status: "Completed" } as const;
 /** Prisma filter for meetings that took place. */
 export const MEETINGS_HELD = { kind: KIND_MEETING, status: "Completed" } as const;
+/** Prisma filter for workshops booked (scheduled or already conducted; cancelled ones excluded). Filter by scheduledAt. */
+export const WORKSHOPS_SCHEDULED = { kind: KIND_WORKSHOP, status: { in: ["Scheduled", "Completed"] } };
+/** Prisma filter for workshops that took place. Filter by scheduledAt (the workshop date). */
+export const WORKSHOPS_HELD = { kind: KIND_WORKSHOP, status: "Completed" } as const;
+/** Where an activity's page lives. */
+export const activityHref = (a: { id: string; kind: string }) => `${a.kind === KIND_WORKSHOP ? "/workshops" : "/visits"}/${a.id}`;

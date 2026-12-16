@@ -9,8 +9,10 @@ import { audit } from "@/lib/audit";
 import { can } from "@/lib/roles";
 import { canEditProspect } from "@/lib/scope";
 import { num, str } from "@/lib/format";
-import { KIND_MEETING } from "@/lib/constants";
+import { KIND_MEETING, KIND_WORKSHOP } from "@/lib/constants";
 import { activityError, isInPerson, outcomeError, stageForActivity } from "@/lib/activity";
+import { workshopPlanError, workshopResultError, workshopTitle, PAID } from "@/lib/workshop";
+import { parseStages } from "@/lib/nep-stages";
 import { advanceStage } from "./stage";
 import { saveUploads, validateUpload } from "./storage";
 import { MAX_PHOTOS_PER_ENTRY } from "@/lib/upload-limits";
@@ -22,6 +24,8 @@ import { getEditableProspect } from "./queries";
 export type FormState = { error?: string; ok?: boolean; message?: string };
 
 const PATH = "/visits";
+/** List page for an activity kind: workshops have their own tab. */
+const pathFor = (kind: string) => (kind === KIND_WORKSHOP ? "/workshops" : PATH);
 
 function filesFrom(fd: FormData, ...names: string[]) {
   return names.flatMap((n) => fd.getAll(n)).filter((f): f is File => f instanceof File && f.size > 0);
@@ -74,7 +78,7 @@ async function afterOutcome(
     await tx.meeting.update({ where: { id: a.id }, data: { followUpId: f.id } });
   }
   const manual = manualStage(fd);
-  const label = a.kind === KIND_MEETING ? "meeting" : "visit";
+  const label = a.kind === KIND_WORKSHOP ? "workshop" : a.kind === KIND_MEETING ? "meeting" : "visit";
   if (manual.stageId && manual.stageId !== ctx.currentStageId) {
     await tx.prospect.update({ where: { id: a.prospectId }, data: { stageId: manual.stageId, stageChangedAt: new Date() } });
     await tx.statusHistory.create({
@@ -164,7 +168,8 @@ export async function completeActivity(_prev: FormState | undefined, fd: FormDat
   const { activity: a, user } = ctx;
   const outcome = str(fd.get("outcome"));
   const minutes = str(fd.get("minutes"));
-  const err = outcomeError({ kind: a.kind, outcome, notes: minutes });
+  const ws = a.kind === KIND_WORKSHOP ? workshopResult(fd, a.workshopFormat ?? "", a.workshopFee) : null;
+  const err = ws ? workshopResultError({ ...ws, outcome }) : outcomeError({ kind: a.kind, outcome, notes: minutes });
   if (err) return { error: err };
   const files = filesFrom(fd, "photos", "files");
   const fileErr = checkFiles(files);
@@ -177,14 +182,21 @@ export async function completeActivity(_prev: FormState | undefined, fd: FormDat
   await prisma.$transaction(async (tx) => {
     await tx.meeting.update({
       where: { id: a.id },
-      data: { status: "Completed", outcome, minutes, nextSteps: str(fd.get("nextSteps")), completedAt: new Date(), attendees, ...checkIn },
+      data: {
+        status: "Completed", outcome, minutes, nextSteps: str(fd.get("nextSteps")), completedAt: new Date(), attendees, ...checkIn,
+        ...(ws ? {
+          ...workshopResultData(ws, fd), title: workshopTitle(a.workshopTopic ?? a.meetingType, ws.format),
+          // Held earlier than planned: date it on the day it happened so period counts and the daily report pick it up.
+          ...(a.scheduledAt > new Date() ? { scheduledAt: new Date() } : {}),
+        } : {}),
+      },
     });
     await saveUploads(tx, files, { prospectId: a.prospectId, uploadedById: user.id, meetingId: a.id });
     await afterOutcome(tx, a, fd, { userId: user.id, currentStageId: a.prospect.stageId, metSomeone: !!attendees, outcome: outcome! });
   });
-  revalidatePath(`${PATH}/${a.id}`);
+  revalidatePath(`${pathFor(a.kind)}/${a.id}`);
   revalidatePath(`/prospects/${a.prospectId}`);
-  redirect(`${PATH}/${a.id}?saved=logged`);
+  redirect(`${pathFor(a.kind)}/${a.id}?saved=logged`);
 }
 
 export async function addActivityPhotos(_prev: FormState | undefined, fd: FormData): Promise<FormState> {
@@ -200,7 +212,7 @@ export async function addActivityPhotos(_prev: FormState | undefined, fd: FormDa
   }
   const { activity: a, user } = ctx;
   const n = await prisma.$transaction((tx) => saveUploads(tx, files, { prospectId: a.prospectId, uploadedById: user.id, meetingId: a.id }));
-  revalidatePath(`${PATH}/${a.id}`);
+  revalidatePath(`${pathFor(a.kind)}/${a.id}`);
   revalidatePath(`/prospects/${a.prospectId}`);
   return { ok: true, message: n === 1 ? "Photo saved." : `${n} photos saved.` };
 }
@@ -219,7 +231,7 @@ export async function rescheduleActivity(_prev: FormState | undefined, fd: FormD
       agenda: [a.agenda, `Rescheduled from ${a.scheduledAt.toISOString().slice(0, 16)}${reason ? `: ${reason}` : ""}`].filter(Boolean).join("\n"),
     },
   });
-  revalidatePath(`${PATH}/${a.id}`);
+  revalidatePath(`${pathFor(a.kind)}/${a.id}`);
   return { ok: true, message: "Rescheduled." };
 }
 
@@ -229,7 +241,7 @@ export async function cancelActivity(_prev: FormState | undefined, fd: FormData)
   const reason = str(fd.get("reason"));
   if (!reason) return { error: "Give a reason for cancelling." };
   await prisma.meeting.update({ where: { id: ctx.activity.id }, data: { status: "Cancelled", minutes: `Cancelled: ${reason}` } });
-  revalidatePath(`${PATH}/${ctx.activity.id}`);
+  revalidatePath(`${pathFor(ctx.activity.kind)}/${ctx.activity.id}`);
   return { ok: true, message: "Cancelled." };
 }
 
@@ -244,8 +256,8 @@ export async function reviewActivity(_prev: FormState | undefined, fd: FormData)
   const comment = str(fd.get("reviewComment"));
   if (!comment) return { error: "Add review comments." };
   await prisma.meeting.update({ where: { id: a.id }, data: { reviewedById: user.id, reviewedAt: new Date(), reviewComment: comment } });
-  revalidatePath(`${PATH}/${a.id}`);
-  revalidatePath(PATH);
+  revalidatePath(`${pathFor(a.kind)}/${a.id}`);
+  revalidatePath(pathFor(a.kind));
   return { ok: true, message: "Review saved." };
 }
 
@@ -258,7 +270,7 @@ export async function checkOutActivity(fd: FormData) {
     where: { id },
     data: { checkOutAt: new Date(), checkOutLat: num(fd.get("lat")), checkOutLng: num(fd.get("lng")) },
   });
-  revalidatePath(`${PATH}/${id}`);
+  revalidatePath(`${pathFor(a.kind)}/${id}`);
 }
 
 export async function uploadAttachments(_prev: FormState | undefined, fd: FormData): Promise<FormState> {
@@ -277,4 +289,96 @@ export async function uploadAttachments(_prev: FormState | undefined, fd: FormDa
   });
   revalidatePath(`/prospects/${prospectId}`);
   return { ok: true };
+}
+
+// ---- Robotics & AI workshops ----
+
+/** Result fields of a workshop from the form; the format/fee can be corrected when recording it. */
+function workshopResult(fd: FormData, format: string, fee: number | null) {
+  const f = str(fd.get("workshopFormat")) ?? format;
+  return {
+    format: f,
+    fee: fd.has("workshopFee") ? num(fd.get("workshopFee")) : fee,
+    students: num(fd.get("workshopStudents")),
+    teachers: num(fd.get("workshopTeachers")),
+    feedback: str(fd.get("workshopFeedback")),
+  };
+}
+
+function workshopResultData(ws: ReturnType<typeof workshopResult>, fd: FormData) {
+  return {
+    workshopFormat: ws.format,
+    workshopFee: ws.format === PAID ? ws.fee : null,
+    workshopStudents: ws.students,
+    workshopTeachers: ws.teachers,
+    workshopFeedback: ws.feedback,
+    ...(fd.has("workshopTrainer") ? { workshopTrainer: str(fd.get("workshopTrainer")) } : {}),
+  };
+}
+
+/** Schedule a workshop at a school, or log one that already took place. */
+export async function createWorkshop(_prev: FormState | undefined, fd: FormData): Promise<FormState> {
+  const prospectId = str(fd.get("prospectId"));
+  if (!prospectId) return { error: "Choose the school or institute." };
+  const ctx = await getEditableProspect(prospectId);
+  if (!ctx) return { error: "You cannot record workshops for this school or institute." };
+
+  const topic = str(fd.get("workshopTopic")) ?? "";
+  const format = str(fd.get("workshopFormat")) ?? "";
+  const mode = str(fd.get("mode")) ?? "In-person";
+  const when = str(fd.get("when")) === "later" ? "later" : "now";
+  const scheduledAtRaw = str(fd.get("scheduledAt"));
+  const fee = num(fd.get("workshopFee"));
+  const planErr = workshopPlanError({ topic, format, mode, fee, when, scheduledAt: scheduledAtRaw });
+  if (planErr) return { error: planErr };
+  const outcome = str(fd.get("outcome"));
+  const ws = workshopResult(fd, format, fee);
+  if (when === "now") {
+    const err = workshopResultError({ ...ws, outcome });
+    if (err) return { error: err };
+  }
+  const files = when === "now" ? filesFrom(fd, "photos", "files") : [];
+  const fileErr = checkFiles(files);
+  if (fileErr) return { error: fileErr };
+  const manual = when === "now" ? manualStage(fd) : {};
+  if (manual.error) return { error: manual.error };
+
+  let ownerId = str(fd.get("ownerId")) ?? ctx.user.id;
+  if (ownerId !== ctx.user.id && !(when === "later" && can(ctx.user.role, "prospects.assign") && ctx.teamIds.includes(ownerId))) ownerId = ctx.user.id;
+
+  const attendees = str(fd.get("attendees"));
+  const checkIn = when === "now" && isInPerson(mode) ? checkInData(fd) : {};
+  const scheduledAt = scheduledAtRaw ? new Date(scheduledAtRaw) : (checkIn as { checkInAt?: Date | null }).checkInAt ?? new Date();
+  const grades = parseStages(fd.getAll("workshopGrades").map(String).join(",")).join(",") || null;
+
+  const a = await prisma.$transaction(async (tx) => {
+    const a = await tx.meeting.create({
+      data: {
+        prospectId, ownerId, createdById: ctx.user.id, kind: KIND_WORKSHOP, mode, meetingType: topic,
+        title: workshopTitle(topic, format),
+        scheduledAt,
+        durationMins: num(fd.get("durationMins")),
+        location: str(fd.get("location")),
+        attendees,
+        agenda: str(fd.get("agenda")),
+        workshopTopic: topic, workshopFormat: format, workshopFee: format === PAID ? fee : null,
+        workshopGrades: grades, workshopTrainer: str(fd.get("workshopTrainer")),
+        workshopStudents: ws.students, workshopTeachers: ws.teachers,
+        ...(when === "now"
+          ? { status: "Completed", completedAt: new Date(), outcome, minutes: str(fd.get("minutes")), nextSteps: str(fd.get("nextSteps")), workshopFeedback: ws.feedback, ...checkIn }
+          : { status: "Scheduled" }),
+      },
+    });
+    if (when === "now") {
+      await saveUploads(tx, files, { prospectId, uploadedById: ctx.user.id, meetingId: a.id });
+      await afterOutcome(tx, a, fd, { userId: ctx.user.id, currentStageId: ctx.prospect.stageId, metSomeone: true, outcome: outcome! });
+    } else {
+      const target = stageForActivity({ kind: KIND_WORKSHOP, status: "Scheduled", metSomeone: false });
+      if (target) await advanceStage(tx, prospectId, target, ctx.user.id, `Workshop scheduled: ${a.title}`);
+    }
+    return a;
+  });
+  revalidatePath("/workshops");
+  revalidatePath(`/prospects/${prospectId}`);
+  redirect(`/workshops/${a.id}?saved=${when === "now" ? "logged" : "scheduled"}`);
 }

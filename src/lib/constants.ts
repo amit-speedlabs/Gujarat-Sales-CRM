@@ -14,6 +14,7 @@ export const DEFAULT_STAGES: { name: string; color: string; isWon?: boolean; isC
   { name: "Connected", color: "sky" },
   { name: "Meeting Scheduled", color: "sky" },
   { name: "Meeting Completed", color: "indigo" },
+  { name: "Workshop Done", color: "indigo" },
   { name: "Interested", color: "indigo" },
   { name: "Proposal Shared", color: "violet" },
   { name: "Negotiation", color: "amber" },
@@ -70,6 +71,8 @@ export const PRIORITY_COLORS: Record<string, string> = {
 // ---- Visits & Meetings (one activity, see the Meeting model) ----
 export const KIND_VISIT = "Field visit";
 export const KIND_MEETING = "Meeting";
+export const KIND_WORKSHOP = "Workshop";
+/** Kinds created from the Visits & Meetings form. Workshops have their own form (/workshops). */
 export const ACTIVITY_KINDS = [KIND_VISIT, KIND_MEETING];
 export const ACTIVITY_PURPOSES = [
   "Introduction", "Follow-up", "Product Demo", "Proposal Discussion", "Negotiation", "Management Meeting",
@@ -90,6 +93,16 @@ export const STAGE_FOR = {
   connected: "Connected",
   meetingScheduled: "Meeting Scheduled",
   meetingCompleted: "Meeting Completed",
+  workshopDone: "Workshop Done",
   opportunity: "Interested",
   won: "Won / Converted",
 };
+
+// ---- Robotics & AI workshops (Meeting rows with kind "Workshop", see src/lib/workshop.ts) ----
+export const WORKSHOP_TOPICS = ["Robotics & AI", "Robotics", "Artificial Intelligence", "Coding", "Drones", "IoT / Electronics", "STEM / Science", "Other"];
+export const WORKSHOP_FORMATS = ["Free demo", "Paid"];
+export const WORKSHOP_FEEDBACK = ["Excellent", "Good", "Average", "Poor"];
+export const WORKSHOP_OUTCOMES = [
+  "Wants the full programme", "Proposal requested", "Another workshop requested", "Positive - decision pending",
+  "Needs more information", "Management meeting agreed", "Not interested", "Other",
+];

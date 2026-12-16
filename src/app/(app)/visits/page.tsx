@@ -51,7 +51,7 @@ export default async function VisitsAndMeetingsPage({ searchParams }: { searchPa
     AND: [
       activityScopeWhere(scopeUser, teamIds, "ownerId"),
       params.owner ? { ownerId: params.owner } : {},
-      kindParam ? { kind: KIND_PARAM[kindParam] } : {},
+      kindParam ? { kind: KIND_PARAM[kindParam] } : { kind: { in: [KIND_VISIT, KIND_MEETING] } },
       q ? { OR: [
         { title: { contains: q, mode: "insensitive" } },
         { prospect: { schoolName: { contains: q, mode: "insensitive" } } },

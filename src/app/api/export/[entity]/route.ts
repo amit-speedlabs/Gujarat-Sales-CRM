@@ -1,3 +1,4 @@
+import { KIND_WORKSHOP } from "@/lib/constants";
 import { avgPerStudent, countRows, parseCounts } from "@/lib/won-details";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser, getTeamIds } from "@/lib/auth";
@@ -43,6 +44,7 @@ const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
   // Visits & meetings share one table; "meetings" stays as an alias for old links.
   async visits(args) { return activitiesCsv(args); },
   async meetings(args) { return activitiesCsv(args); },
+  async workshops(args) { return activitiesCsv(args, KIND_WORKSHOP); },
   async followups({ su, teamIds, range }) {
     const rows = await prisma.followUp.findMany({
       where: { AND: [activityScopeWhere(su, teamIds, "assignedToId"), { dueAt: { gte: range.start, lte: range.end } }] },
@@ -75,7 +77,7 @@ const EXPORTS: Record<string, (c: Ctx) => Promise<string>> = {
     const rows = await teamActivity(ids, range.start, range.end);
     return toCsv(rows, [
       ["Salesperson", (r) => r.name], ["Role", (r) => r.role], ["Visits", (r) => r.visits], ["Places Visited", (r) => r.schoolsVisited],
-      ["GPS Visits", (r) => r.gpsVisits], ["Meetings Held", (r) => r.meetingsHeld], ["Tasks Done", (r) => r.tasksDone], ["Overdue Tasks", (r) => r.overdueTasks],
+      ["GPS Visits", (r) => r.gpsVisits], ["Meetings Held", (r) => r.meetingsHeld], ["Workshops Scheduled", (r) => r.workshopsScheduled], ["Workshops Conducted", (r) => r.workshopsDone], ["Tasks Done", (r) => r.tasksDone], ["Overdue Tasks", (r) => r.overdueTasks],
       ["New Prospects", (r) => r.newProspects], ["Opportunities Created", (r) => r.oppsCreated], ["Open Pipeline", (r) => r.openPipeline], ["Won Value", (r) => r.wonValue],
     ]);
   },
@@ -99,9 +101,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   });
 }
 
-async function activitiesCsv({ su, teamIds, range }: { su: ScopeUser; teamIds: string[]; range: { start: Date; end: Date } }) {
+async function activitiesCsv({ su, teamIds, range }: { su: ScopeUser; teamIds: string[]; range: { start: Date; end: Date } }, kind?: string) {
   const rows = await prisma.meeting.findMany({
-    where: { AND: [activityScopeWhere(su, teamIds, "ownerId"), { scheduledAt: { gte: range.start, lte: range.end } }] },
+    where: { AND: [activityScopeWhere(su, teamIds, "ownerId"), { scheduledAt: { gte: range.start, lte: range.end } }, kind ? { kind } : {}] },
     include: {
       prospect: { select: { crmId: true, schoolName: true, city: true } }, owner: { select: { name: true } },
       reviewedBy: { select: { name: true } }, _count: { select: { attachments: true } },
@@ -116,5 +118,8 @@ async function activitiesCsv({ su, teamIds, range }: { su: ScopeUser; teamIds: s
     ["Completed", (m) => m.completedAt], ["Check-in Time", (m) => m.checkInAt], ["Check-in Lat", (m) => m.checkInLat], ["Check-in Lng", (m) => m.checkInLng],
     ["Accuracy (m)", (m) => m.checkInAcc], ["Check-out Time", (m) => m.checkOutAt], ["Photos", (m) => m._count.attachments],
     ["Reviewed By", (m) => m.reviewedBy?.name], ["Review", (m) => m.reviewComment],
+    ["Workshop Topic", (m) => m.workshopTopic], ["Workshop Free/Paid", (m) => m.workshopFormat], ["Workshop Fee", (m) => m.workshopFee],
+    ["Workshop Grades", (m) => m.workshopGrades], ["Students Attended", (m) => m.workshopStudents], ["Teachers Attended", (m) => m.workshopTeachers],
+    ["Trainer", (m) => m.workshopTrainer], ["School Feedback", (m) => m.workshopFeedback],
   ]);
 }

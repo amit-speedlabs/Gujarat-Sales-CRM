@@ -12,7 +12,8 @@ import { activityScopeWhere, prospectScopeWhere } from "@/lib/scope";
 import { OPEN_OPP_STAGES } from "@/lib/opportunity";
 import { endOfIstDay, formatDateTime, formatINR, formatTime, istDateString, resolveRange, startOfIstDay } from "@/lib/format";
 import { teamActivity, visitTrend } from "@/server/metrics";
-import { activityLabel, FIELD_VISITS_DONE } from "@/lib/activity";
+import { scheduledUntil } from "@/lib/workshop";
+import { activityHref, activityLabel, FIELD_VISITS_DONE, WORKSHOPS_HELD, WORKSHOPS_SCHEDULED } from "@/lib/activity";
 
 type P = { denied?: string; from?: string; to?: string; type?: string };
 
@@ -63,6 +64,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       include: { prospect: { select: { id: true, schoolName: true } }, toStage: true, changedBy: { select: { name: true } } },
     }),
   ]);
+  const inRange = { scheduledAt: { gte: range.start, lte: range.end } };
+  const wsUntil = scheduledUntil(range.to, today);
+  const [wsScheduled, wsDone, wsUpcoming] = await Promise.all([
+    prisma.meeting.count({ where: { AND: [meetingScope, WORKSHOPS_SCHEDULED, { scheduledAt: { gte: range.start, lte: endOfIstDay(wsUntil) } }] } }),
+    prisma.meeting.count({ where: { AND: [meetingScope, WORKSHOPS_HELD, inRange] } }),
+    prisma.meeting.count({ where: { AND: [meetingScope, { kind: "Workshop", status: "Scheduled", scheduledAt: { gte: todayStart } }] } }),
+  ]);
+  const wsQuery = `from=${range.from}&to=${range.to}`;
   const typeCount = (t: string) => byType2.find((b) => b.accountType === t)?._count ?? 0;
   const typeHint = accountType ? "" : `${typeCount("School")} schools · ${typeCount("Coaching")} coaching · `;
   const pipeline = openOpps.reduce((a, o) => a + o.amount, 0);
@@ -101,6 +110,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {can(user.role, "prospects.edit") && <>
           <Link href="/visits/new" className="btn-secondary"><Icon name="map" /> Log visit</Link>
           <Link href="/visits/new?kind=meeting" className="btn-secondary"><Icon name="users" /> Meeting</Link>
+          <Link href="/workshops/new" className="btn-secondary"><Icon name="bot" /> Workshop</Link>
           <Link href="/prospects/new" className="btn-primary"><Icon name="plus" /> Add New Prospect</Link>
           </>}
         </>}
@@ -119,6 +129,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {tier === "field" ? (
           <>
             <StatCard label="Visits today" value={visitsToday} hint={`${visitsRange} this month`} href="/visits?view=done" />
+            <StatCard label="Workshops scheduled" value={wsScheduled} hint={`for this month · ${wsUpcoming} upcoming`} href="/workshops?view=upcoming" />
+            <StatCard label="Workshops completed" value={wsDone} hint={wsScheduled ? `${Math.round((wsDone / wsScheduled) * 100)}% of scheduled this month` : "this month"} href={`/workshops?view=done&${wsQuery}`} />
             <StatCard label="Tasks due today" value={tasksDue.length} hint={overdueCount ? `${overdueCount} overdue` : "none overdue"} href="/followups" />
             <StatCard label="My pipeline" value={formatINR(pipeline)} hint={`weighted ${formatINR(weighted)}`} href="/opportunities" />
             <StatCard label="Won this month" value={formatINR(wonRange._sum.amount ?? 0)} hint={`${wonRange._count} deals`} />
@@ -129,6 +141,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <>
             <StatCard label={noun} value={totalProspects} hint={`${typeHint}${newInRange} new in period`} href={`/schools${accountType ? `?type=${accountType}` : ""}`} />
             <StatCard label="Visits" value={visitsRange} hint={`${visitsToday} today`} href="/visits" />
+            <StatCard label="Workshops scheduled" value={wsScheduled} hint={`${wsUntil !== range.to ? "this month" : "in period"} · ${wsUpcoming} upcoming`} href="/workshops?view=upcoming" />
+            <StatCard label="Workshops completed" value={wsDone} hint={wsScheduled ? `${Math.round((wsDone / wsScheduled) * 100)}% of scheduled` : "in period"} href={`/workshops?view=done&${wsQuery}`} />
             <StatCard label="Open pipeline" value={formatINR(pipeline)} hint={`weighted ${formatINR(weighted)}`} href="/opportunities" />
             <StatCard label="Won in period" value={formatINR(wonRange._sum.amount ?? 0)} hint={`${wonRange._count} deals`} href="/opportunities?view=won" />
             <StatCard label="Overdue follow-ups" value={overdueCount} href="/followups?view=overdue" />
@@ -199,12 +213,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </ul>
             </Section>
           )}
-          <Section title={mine ? "Planned visits & meetings this week" : "Planned visits & meetings today"} actions={<Link href="/visits?view=upcoming" className="text-xs font-medium text-brand-600">All</Link>}>
+          <Section title={mine ? "Planned visits, meetings & workshops this week" : "Planned visits, meetings & workshops today"} actions={<Link href="/visits?view=upcoming" className="text-xs font-medium text-brand-600">All</Link>}>
             {meetingsToday.length === 0 ? <Empty>Nothing scheduled.</Empty> : (
               <ul className="space-y-3">
                 {meetingsToday.map((m) => (
                   <li key={m.id} className="text-sm">
-                    <Link href={`/visits/${m.id}`} className="font-medium hover:text-brand-600">{m.prospect.schoolName}</Link>
+                    <Link href={activityHref(m)} className="font-medium hover:text-brand-600">{m.prospect.schoolName}</Link>
                     <div className="text-xs text-slate-500">{mine ? formatDateTime(m.scheduledAt) : formatTime(m.scheduledAt)} · {activityLabel(m)} · {m.meetingType}{!mine && ` · ${m.owner.name}`}</div>
                   </li>
                 ))}

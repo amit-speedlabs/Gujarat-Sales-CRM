@@ -1,6 +1,6 @@
 // The "daily report" a salesperson (or their manager) shares on WhatsApp.
 // Pure: the shape, the WhatsApp text and small date helpers, so it is unit-tested.
-import { KIND_MEETING, KIND_VISIT } from "./constants";
+import { KIND_MEETING, KIND_VISIT, KIND_WORKSHOP } from "./constants";
 
 export type ReportActivity = {
   kind: string; // Field visit / Meeting
@@ -38,6 +38,7 @@ export function reportTotals(r: DailyReport) {
   return {
     visits: r.done.filter((a) => a.kind === KIND_VISIT).length,
     meetings: r.done.filter((a) => a.kind === KIND_MEETING).length,
+    workshops: r.done.filter((a) => a.kind === KIND_WORKSHOP).length,
     schools: new Set(r.done.map((a) => a.school)).size,
     photos: r.done.reduce((s, a) => s + a.photos, 0),
   };
@@ -77,7 +78,7 @@ export function clip(s: string | null | undefined, max = 140): string {
 const plain = (s: string) => s.replace(/[*_~`]/g, "");
 
 export function activityHeading(a: Pick<ReportActivity, "kind" | "mode" | "school" | "city">) {
-  const how = a.kind === KIND_MEETING && a.mode && a.mode !== "In-person" ? ` (${a.mode.toLowerCase()})` : "";
+  const how = a.kind !== KIND_VISIT && a.mode && a.mode !== "In-person" ? ` (${a.mode.toLowerCase()})` : "";
   const city = a.city && !a.school.toLowerCase().includes(a.city.toLowerCase()) ? `, ${a.city}` : "";
   return `${a.school}${city} · ${a.kind}${how}`;
 }
@@ -90,11 +91,12 @@ export function reportText(r: DailyReport): string {
   out.push(`${plain(r.repName)}${r.repRole ? ` (${r.repRole})` : ""}`);
   out.push("");
   out.push(`🏫 Field visits: *${t.visits}*   🤝 Meetings: *${t.meetings}*`);
+  if (t.workshops) out.push(`🤖 Workshops conducted: *${t.workshops}*`);
   out.push(`🆕 New schools / institutes: *${r.newSchools.length}*   📸 Photos: *${t.photos}*`);
   if (r.tasksDone) out.push(`✅ Tasks completed: *${r.tasksDone}*`);
 
   out.push("");
-  out.push(`*Visits & meetings (${r.done.length})*`);
+  out.push(`*${t.workshops ? "Visits, meetings & workshops" : "Visits & meetings"} (${r.done.length})*`);
   if (!r.done.length) out.push("No visits or meetings logged.");
   r.done.forEach((a, i) => {
     out.push(`${i + 1}. ${plain(activityHeading(a))}${a.time ? ` · ${a.time}` : ""}`);

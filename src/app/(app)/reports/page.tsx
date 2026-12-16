@@ -15,6 +15,7 @@ import { BarList, ColumnChart, Funnel, Kpi, SplitBar } from "@/components/Charts
 import { OverviewTab } from "@/components/reports/Overview";
 import { SegmentsTab } from "@/components/reports/Segments";
 import { QualityTab } from "@/components/reports/Quality";
+import { WorkshopsTab } from "@/components/reports/Workshops";
 import { compactINR, scopes, type ReportContext } from "@/components/reports/context";
 import { TypeTabs } from "@/components/ui";
 import { ACCOUNT_TYPE_PLURALS, typeParam } from "@/lib/account-type";
@@ -104,7 +105,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const canExport = can(user.role, "data.export");
   const tabs = [
     ["overview", "Overview"], ["activity", "Team activity"], ["pipeline", "Funnel & conversion"], ["segments", "Segments"],
-    ["opportunities", "Opportunities & revenue"], ["visits", "Visits, meetings & follow-ups"], ["quality", "Data quality"],
+    ["opportunities", "Opportunities & revenue"], ["visits", "Visits, meetings & follow-ups"], ["workshops", "Workshops"], ["quality", "Data quality"],
   ];
   const ctx: ReportContext = { scopeUser, teamIds, range, canExport, dl, accountType };
   const sc = scopes(ctx);
@@ -114,6 +115,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (tab === "overview") body = <OverviewTab ctx={ctx} />;
   if (tab === "segments") body = <SegmentsTab ctx={ctx} />;
   if (tab === "quality") body = <QualityTab ctx={ctx} />;
+  if (tab === "workshops") body = <WorkshopsTab ctx={ctx} />;
   if (tab === "activity") {
     const ids = can(user.role, "prospects.viewAll")
       ? (await prisma.user.findMany({ where: { isActive: true }, select: { id: true } })).map((u) => u.id)
